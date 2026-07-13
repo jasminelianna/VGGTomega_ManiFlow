@@ -56,3 +56,26 @@ output/
 aloha_maniskill_sim/
 /scripts/random_test/
 checkpoints/
+
+# Cable project datasets and model artifacts
+*.zarr
+*.zarr.zip
+*.db3
+*.mcap
+*.bag
+*.ckpt
+*.pth
+*.pt
+*.onnx
+*.glb
+
+data/
+outputs/
+checkpoints/
+
+# Generated VGGT-Omega features
+*vggt*features*
+*vggt*tokens*
+
+# Local diagnostics
+inspection_outputs/
