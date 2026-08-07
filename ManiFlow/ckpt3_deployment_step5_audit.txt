@@ -1,0 +1,601 @@
+
+ACTION_NAME = "/bimanual_teleop/follow_joint_trajectory"
+
+# Competing command paths that must have zero publishers.
+JOINT_TRAJECTORY_TOPIC = "/bimanual_teleop/joint_trajectory"
+TARGET_JOINT_STATE_TOPIC = "/bimanual_teleop/target_joint_state"
+
+
+# ---------------------------------------------------------------------------
+# Files and model format
+# ---------------------------------------------------------------------------
+
+CHECKPOINT_DEFAULT = Path(
+    "/media/cartin/T7 Shield/maniflow_training/"
+    "ckpt3_fps512_rgb_vggt_absolute_20260727_142656/checkpoints/best.ckpt"
+)
+
+ZARR_DEFAULT = Path(
+    "/home/cartin/workspaces/ManiFlow_Policy/zarr/"
+    "vanilla_action_4096_ycrop_rgb_newfolder.zarr"
+)
+
+VGGT_CHECKPOINT_DEFAULT = Path(
+    "/home/cartin/workspaces/perception_exp/vggt-omega/checkpoints/"
+    "VGGT-Omega-1B-512/model.pt"
+)
+
+VGGT_REPO_DEFAULT = Path(
+    "/home/cartin/workspaces/perception_exp/vggt-omega"
+)
+
+VGGT_HELPERS_DEFAULT = Path(
+    "/home/cartin/workspaces/VGGT_ManiFlow_Perception/project_tools/"
+    "vggt_omega/extract_vggt_omega_rosbags.py"
+)
+
+NUM_POINTS = 4096
+ACTION_DIM = 14
+EXPECTED_ACTION_STEPS = 15
+VGGT_WINDOW_SIZE = 8
+VGGT_SCENE_TOKENS = 16
+VGGT_TOKEN_DIM = 2048
+VGGT_IMAGE_RESOLUTION = 512
+VGGT_RESIZE_MODE = "max_size"
+POINT_Z_MIN = 0.40
+POINT_Z_MAX = 0.70
+
+MAX_SYNC_NS = 100_000_000       # 100 ms
+MAX_RECEIPT_AGE_S = 0.50
+MAX_STATUS_AGE_S = 1.0
+STARTUP_TIMEOUT_S = 40.0
+    if not np.isfinite(result).all():
+        raise ValueError(
+            f"{robot_name} joint state contains NaN or infinity"
+        )
+
+    return result
+
+
+def extract_gripper(
+    msg: JointState,
+    label: str,
+) -> np.float32:
+    if not msg.position:
+        raise ValueError(
+            f"{label} JointState contains no position"
+        )
+
+    value = np.float32(msg.position[0])
+
+    if not np.isfinite(value):
+        raise ValueError(
+            f"{label} contains NaN or infinity"
+        )
+
+    if value < -0.05 or value > 1.05:
+        raise ValueError(
+            f"{label}={float(value):.6f} is outside "
+            "the expected range"
+        )
+
+    return value
+
+
+def make_point_cloud(
+    depth: np.ndarray,
+    rgb: np.ndarray,
+    camera_matrix: np.ndarray,
+    rng: np.random.Generator,
+    z_min: float = POINT_Z_MIN,
+    z_max: float = POINT_Z_MAX,
+    y_min: Optional[float] = None,
+    y_max: Optional[float] = None,
+) -> np.ndarray:
+    fx = float(camera_matrix[0, 0])
+    fy = float(camera_matrix[1, 1])
+    cx = float(camera_matrix[0, 2])
+    cy = float(camera_matrix[1, 2])
+
+    valid = (
+        np.isfinite(depth)
+        & (depth >= z_min)
+        & (depth <= z_max)
+    )
+
+    rows, cols = np.nonzero(valid)
+
+    if len(rows) == 0:
+        raise ValueError(
+            f"No valid depth pixels between {z_min:.3f} m and {z_max:.3f} m"
+        )
+
+    z_all = depth[rows, cols].astype(np.float32, copy=False)
+    y_all = (rows.astype(np.float32) - cy) * z_all / fy
+    if y_min is not None:
+        keep = y_all >= float(y_min)
+        rows, cols, z_all, y_all = rows[keep], cols[keep], z_all[keep], y_all[keep]
+    if y_max is not None:
+        keep = y_all <= float(y_max)
+        rows, cols, z_all, y_all = rows[keep], cols[keep], z_all[keep], y_all[keep]
+    if len(rows) == 0:
+        raise ValueError("No point-cloud pixels remain after the configured Y crop")
+
+    selected = rng.choice(
+        len(rows),
+        size=NUM_POINTS,
+        replace=len(rows) < NUM_POINTS,
+    )
+
+    v = rows[selected]
+    u = cols[selected]
+    z = z_all[selected]
+
+    policy = (
+        workspace.ema_model
+        if getattr(workspace, "ema_model", None) is not None
+        else workspace.model
+    )
+
+    policy.to(device)
+    policy.eval()
+    del payload
+
+    print("Policy:", type(policy).__name__)
+    print(
+        "Using EMA:",
+        getattr(workspace, "ema_model", None) is not None,
+    )
+
+    return workspace, policy
+
+
+def load_vggt_omega(
+    repo_path: Path,
+    checkpoint_path: Path,
+    helpers_path: Path,
+    device: torch.device,
+):
+    if device.type != "cuda":
+        raise RuntimeError("VGGT-Omega deployment requires CUDA")
+    if not repo_path.is_dir():
+        raise FileNotFoundError(repo_path)
+    if not checkpoint_path.is_file():
+        raise FileNotFoundError(checkpoint_path)
+    if not helpers_path.is_file():
+        raise FileNotFoundError(helpers_path)
+
+    sys.path.insert(0, str(repo_path))
+    spec = importlib.util.spec_from_file_location(
+        "ckpt3_vggt_helpers", str(helpers_path)
+    )
+    if spec is None or spec.loader is None:
+        raise RuntimeError(f"Could not import VGGT helper module: {helpers_path}")
+    helpers = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(helpers)
+
+    from vggt_omega.models import VGGTOmega
+
+    print(f"Loading VGGT-Omega checkpoint: {checkpoint_path}")
+    model = VGGTOmega()
+    helpers.load_checkpoint(model, checkpoint_path)
+    model = model.to(device).eval()
+    torch.backends.cuda.matmul.allow_tf32 = True
+    print("VGGT-Omega loaded on CUDA")
+    return model, helpers.preprocess_rgb
+
+
+# ---------------------------------------------------------------------------
+# ROS node
+# ---------------------------------------------------------------------------
+
+class ManiFlowDeployNode(Node):
+    def __init__(
+        self,
+        policy,
+        vggt_model,
+        vggt_preprocess,
+        device: torch.device,
+        zarr_path: Path,
+        send_enabled: bool,
+        duration_s: float,
+        max_cycles: int,
+        rate_hz: float,
+        chunk_steps: int,
+        point_period_s: float,
+        max_step_rad: float,
+        max_gripper_step: float,
+        max_raw_jump_rad: float,
+        home_tolerance_rad: float,
+        max_state_drift_rad: float,
+        report_every: int,
+        point_z_min: float,
+        point_z_max: float,
+        point_y_min: Optional[float],
+        point_y_max: Optional[float],
+    ):
+        super().__init__("deploy_maniflow_fps512_vggt_ckpt3")
+
+        self.policy = policy
+        self.vggt_model = vggt_model
+        self.vggt_preprocess = vggt_preprocess
+        self.device = device
+        self.send_enabled = send_enabled
+        self.duration_s = duration_s
+        self.max_cycles = max_cycles
+        self.rate_hz = rate_hz
+        self.minimum_cycle_period_s = 1.0 / rate_hz
+        self.chunk_steps = chunk_steps
+        self.point_period_s = point_period_s
+        self.chunk_duration_s = chunk_steps * point_period_s
+        self.max_step_rad = max_step_rad
+        self.max_gripper_step = max_gripper_step
+        self.max_raw_jump_rad = max_raw_jump_rad
+        observation_added = self.collect_latest_observation(
+            now
+        )
+
+        if self.done:
+            return
+
+        # We schedule inference only after processing a genuinely new RGB
+        # observation. This prevents repeatedly inferring on the same pair.
+        if not observation_added:
+            return
+
+        if len(self.history) < 2:
+            return
+
+        with self.control_lock:
+            if (
+                self.inference_running
+                or self.pending_goal is not None
+                or self.goal_in_flight
+                or self.awaiting_idle_after_goal
+            ):
+                return
+
+            if (
+                self.last_inference_start_wall is not None
+                and (
+                    now - self.last_inference_start_wall
+                    < self.minimum_cycle_period_s
+                )
+            ):
+                return
+
+            point_cloud_np = np.stack(
+                [item[0] for item in self.history],
+                axis=0,
+            )[None, ...]
+
+            agent_pos_np = np.stack(
+                [item[1] for item in self.history],
+                axis=0,
+            )[None, ...]
+
+            vggt_windows = torch.stack(
+                [item[5] for item in self.history],
+                dim=0,
+            )
+
+            max_sync_ns = int(
+                self.history[-1][3]
+            )
+
+            system_state = str(
+                self.history[-1][4]
+            )
+
+            self.inference_running = True
+            self.last_inference_start_wall = now
+
+            if self.run_start_wall is None:
+                self.run_start_wall = now
+
+            self.inference_thread = threading.Thread(
+                target=self.run_inference_worker,
+                args=(
+                    point_cloud_np,
+                    agent_pos_np,
+                    vggt_windows,
+                    max_sync_ns,
+                    system_state,
+                    now,
+                ),
+                daemon=True,
+            )
+
+            self.inference_thread.start()
+
+    # ------------------------------------------------------------------
+    # Observation collection and safety gates
+    # ------------------------------------------------------------------
+
+    def collect_latest_observation(
+        self,
+        now: float,
+    ) -> bool:
+        with self.data_lock:
+            if self.camera_matrix is None:
+                return False
+
+            if any(
+                item is None
+                for item in self.latest.values()
+            ):
+                return False
+
+            if (
+                self.status is None
+                or self.status_receipt_wall is None
+            ):
+                return False
+
+                system_state,
+                vggt_window,
+            )
+        )
+
+        self.observation_count += 1
+        return True
+
+    # ------------------------------------------------------------------
+    # Inference and target construction
+    # ------------------------------------------------------------------
+
+    def run_inference_worker(
+        self,
+        point_cloud_np: np.ndarray,
+        agent_pos_np: np.ndarray,
+        vggt_windows: torch.Tensor,
+        max_sync_ns: int,
+        system_state: str,
+        inference_start_wall: float,
+    ):
+        try:
+            current_state = (
+                agent_pos_np[0, -1].copy()
+            )
+
+            current_out_of_distribution = (
+                (current_state < self.state_min)
+                | (current_state > self.state_max)
+            )
+
+            if np.any(
+                current_out_of_distribution
+            ):
+                bad_dimensions = np.flatnonzero(
+                    current_out_of_distribution
+                ).tolist()
+
+                self.reject_or_finish(
+                    "Current state is outside the training "
+                    "range at dimensions "
+                    f"{bad_dimensions}",
+                    exit_code=8,
+                )
+                return
+
+            torch.manual_seed(0)
+            torch.cuda.manual_seed_all(0)
+            torch.cuda.synchronize()
+
+            inference_start = time.perf_counter()
+            vggt_start = time.perf_counter()
+            with torch.inference_mode():
+                predictions = self.vggt_model(
+                    vggt_windows.to(self.device, non_blocking=True)
+                )
+                tokens = predictions["camera_and_register_tokens"]
+                if tokens.ndim != 4 or tuple(tokens.shape[1:3]) != (
+                    VGGT_WINDOW_SIZE,
+                    VGGT_SCENE_TOKENS + 1,
+                ):
+                    raise RuntimeError(
+                        f"Unexpected VGGT token shape: {tuple(tokens.shape)}"
+                    )
+                scene_tokens = tokens[:, -1, 1:]
+                if tuple(scene_tokens.shape) != (2, VGGT_SCENE_TOKENS, VGGT_TOKEN_DIM):
+                    raise RuntimeError(
+                        f"Unexpected scene-token shape: {tuple(scene_tokens.shape)}"
+                    )
+                vggt_scene_tokens = scene_tokens.unsqueeze(0)
+
+            torch.cuda.synchronize()
+            vggt_inference_s = time.perf_counter() - vggt_start
+
+            observation = {
+                "point_cloud": torch.from_numpy(point_cloud_np).to(self.device),
+                "agent_pos": torch.from_numpy(agent_pos_np).to(self.device),
+                "vggt_scene_tokens": vggt_scene_tokens,
+            }
+
+            policy_start = time.perf_counter()
+            with torch.inference_mode():
+                result = self.policy.predict_action(observation)
+            torch.cuda.synchronize()
+            policy_inference_s = time.perf_counter() - policy_start
+            inference_s = time.perf_counter() - inference_start
+
+            prediction = (
+                result["action"][0]
+                .detach()
+                .cpu()
+                .numpy()
+                .astype(np.float32)
+            )
+
+            expected_shape = (EXPECTED_ACTION_STEPS, ACTION_DIM)
+
+            if prediction.ndim != 2 or prediction.shape[1] != ACTION_DIM or prediction.shape[0] < self.chunk_steps:
+                self.reject_or_finish(
+                    "Unexpected result['action'] shape: "
+                    f"{prediction.shape}; "
+                    f"expected at least ({self.chunk_steps}, {ACTION_DIM}); "
+                    f"configured training horizon is {expected_shape}",
+                    exit_code=9,
+                )
+                return
+
+            if not np.isfinite(
+                prediction
+            ).all():
+                self.reject_or_finish(
+                    "Prediction contains NaN or infinity.",
+                    exit_code=10,
+                )
+                return
+
+            raw_chunk = prediction[: self.chunk_steps].copy()
+            safe_chunk = np.empty_like(raw_chunk)
+
+            rejection_reasons = []
+            raw_arm_step_maxima = []
+            safe_arm_step_maxima = []
+            right_gripper_raw = []
+            left_gripper_raw = []
+            right_gripper_safe = []
+            left_gripper_safe = []
+
+            raw_previous = current_state.copy()
+            safe_previous = current_state.copy()
+
+            for point_index, model_target in enumerate(raw_chunk):
+                # Checkpoint #3 predicts absolute joint/gripper targets.
+                raw_step = model_target - raw_previous
+                raw_arm_step = raw_step[MODEL_ARM_INDICES]
+                raw_arm_step_max = float(np.max(np.abs(raw_arm_step)))
+                raw_arm_step_maxima.append(raw_arm_step_max)
+
+                if raw_arm_step_max > self.max_raw_jump_rad:
+                    rejection_reasons.append(
+                        f"point {point_index + 1}: raw arm step "
+                        f"{raw_arm_step_max:.6f} rad exceeds "
+                        f"{self.max_raw_jump_rad:.6f} rad"
+                    )
+
+                predicted_arm_out_of_range = (
+                    (model_target[MODEL_ARM_INDICES] < self.action_min[MODEL_ARM_INDICES])
+                    | (model_target[MODEL_ARM_INDICES] > self.action_max[MODEL_ARM_INDICES])
+                )
+                if np.any(predicted_arm_out_of_range):
+                    bad_dimensions = MODEL_ARM_INDICES[
+                        np.flatnonzero(predicted_arm_out_of_range)
+                    ].tolist()
+                    rejection_reasons.append(
+                        f"point {point_index + 1}: predicted arm action outside "
+                        f"training range at dimensions {bad_dimensions}"
+                    )
+
+                model_right = float(model_target[6])
+                model_left = float(model_target[13])
+                right_gripper_raw.append(model_right)
+                left_gripper_raw.append(model_left)
+
+                if not (-0.05 <= model_right <= 1.05):
+                    rejection_reasons.append(
+                        f"point {point_index + 1}: GUI Right gripper prediction "
+                        f"{model_right:.6f} is outside [-0.05, 1.05]"
+                    )
+                if not (-0.05 <= model_left <= 1.05):
+                    rejection_reasons.append(
+                        f"point {point_index + 1}: GUI Left gripper prediction "
+                        f"{model_left:.6f} is outside [-0.05, 1.05]"
+                    )
+
+                proposed_right_gripper = float(np.clip(model_right, 0.0, 1.0))
+                proposed_left_gripper = float(np.clip(model_left, 0.0, 1.0))
+
+                # The GUI Right gripper is the holding gripper. It stayed at 1.0
+                # throughout 99/100 demonstrations and had no within-episode
+                # transitions. Reject rather than execute an inferred opening.
+                if proposed_right_gripper < 0.50:
+                    rejection_reasons.append(
+                        f"point {point_index + 1}: GUI Right gripper target "
+                        f"{proposed_right_gripper:.6f} would open the demonstrated holding gripper"
+                    )
+
+                safe_target = safe_previous.copy()
+        "Hz",
+    )
+    print(
+        "Duration:",
+        args.duration,
+        "s",
+    )
+    print(
+        "Maximum cycles:",
+        args.max_cycles
+        if args.max_cycles > 0
+        else "duration only",
+    )
+    print(
+        "Chunk steps:",
+        args.chunk_steps,
+    )
+    print(
+        "Point period:",
+        args.point_period,
+        "s",
+    )
+    print(
+        "Chunk duration:",
+        args.chunk_steps * args.point_period,
+        "s",
+    )
+    print(
+        "Maximum per-joint arm step:",
+        args.max_step_rad,
+        "rad",
+    )
+    print(
+        "Raw-jump rejection threshold:",
+        args.max_raw_jump_rad,
+        "rad",
+    )
+    print(
+        "Expected policy action shape:",
+        "(1, N, 14); N is checked from the loaded checkpoint",
+    )
+    print(
+        "Model-controlled grippers enabled:",
+        "YES in send mode; previewed in dry mode",
+    )
+    print(
+        "Maximum gripper step per trajectory point:",
+        args.max_gripper_step,
+    )
+    print("=" * 78)
+
+    workspace, policy = load_policy(args.checkpoint, device)
+    if not getattr(policy, "use_vggt_scene_tokens", False):
+        raise RuntimeError("Loaded policy does not have VGGT scene-token conditioning enabled")
+    vggt_model, vggt_preprocess = load_vggt_omega(
+        args.vggt_repo,
+        args.vggt_checkpoint,
+        args.vggt_helpers,
+        device,
+    )
+
+    rclpy.init()
+
+    node = ManiFlowDeployNode(
+        policy=policy,
+        vggt_model=vggt_model,
+        vggt_preprocess=vggt_preprocess,
+        device=device,
+        zarr_path=args.zarr,
+        send_enabled=args.send,
+        duration_s=args.duration,
+        max_cycles=args.max_cycles,
+        rate_hz=args.rate_hz,
+        chunk_steps=args.chunk_steps,
+        point_period_s=args.point_period,
+        max_step_rad=args.max_step_rad,
+        max_gripper_step=args.max_gripper_step,
+        max_raw_jump_rad=args.max_raw_jump_rad,
+        home_tolerance_rad=args.home_tolerance_rad,
+        max_state_drift_rad=args.max_state_drift_rad,
+        report_every=args.report_every,

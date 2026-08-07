@@ -1,0 +1,1344 @@
+     1	#!/usr/bin/env python3
+     2	"""
+     3	Guarded continuous ManiFlow deployment for the dual-UR10e cable task.
+     4	
+     5	DEFAULT MODE: DRY RUN
+     6	No command is sent unless BOTH of these are supplied:
+     7	    --send --confirm SEND_FULL_MANIFLOW_14D
+     8	
+     9	This Phase V3/V4 transition version:
+    10	- reads live ZED RGB/depth and both robot/gripper states;
+    11	- maintains the trained two-observation history;
+    12	- runs the EMA ManiFlow point-cloud policy continuously;
+    13	- expects result["action"] shape (1, 15, 14);
+    14	- uses only the first returned absolute future state;
+    15	- commands BOTH arm joint groups;
+    16	- deliberately HOLDS BOTH GRIPPERS at their current values;
+    17	- allows only one FollowJointTrajectory goal in flight;
+    18	- replans after the previous goal completes;
+    19	- applies freshness, synchronization, state-range, action-range,
+    20	  raw-jump, per-joint clamp, home-pose, and command-conflict checks;
+    21	- stops on any rejected prediction in send mode;
+    22	- supports duration, cycle, rate, and goal-duration limits;
+    23	- attempts to cancel an active goal on Ctrl+C.
+    24	
+    25	IMPORTANT:
+    26	This version can autonomously move both arms, but it cannot autonomously
+    27	open or close either gripper. Gripper control must be audited separately.
+    28	"""
+    29	
+    30	import os
+    31	
+    32	# These must be set before importing rclpy.
+    33	os.environ["RMW_IMPLEMENTATION"] = "rmw_fastrtps_cpp"
+    34	os.environ["ROS_DOMAIN_ID"] = "3"
+    35	
+    36	import argparse
+    37	import importlib
+    38	import inspect
+    39	import json
+    40	import math
+    41	import sys
+    42	import threading
+    43	import time
+    44	from collections import deque
+    45	from pathlib import Path
+    46	from typing import Any, Optional
+    47	
+    48	import dill
+    49	import numpy as np
+    50	import rclpy
+    51	import torch
+    52	import zarr
+    53	from control_msgs.action import FollowJointTrajectory
+    54	from rclpy.action import ActionClient
+    55	from rclpy.executors import MultiThreadedExecutor
+    56	from rclpy.node import Node
+    57	from rclpy.qos import qos_profile_sensor_data
+    58	from sensor_msgs.msg import CameraInfo, Image, JointState
+    59	from std_msgs.msg import String
+    60	from trajectory_msgs.msg import JointTrajectoryPoint
+    61	
+    62	
+    63	# ---------------------------------------------------------------------------
+    64	# ROS interfaces
+    65	# ---------------------------------------------------------------------------
+    66	
+    67	RGB_TOPIC = "/zed/zed_node/rgb/color/rect/image"
+    68	DEPTH_TOPIC = "/zed/zed_node/depth/depth_registered"
+    69	CAMERA_INFO_TOPIC = "/zed/zed_node/depth/camera_info"
+    70	
+    71	R1_TOPIC = "/robot1/joint_states"       # GUI Right Arm, 192.168.1.10
+    72	R2_TOPIC = "/robot2/joint_states"       # GUI Left Arm,  192.168.1.20
+    73	G1_TOPIC = "/gripper1/joint_states"     # GUI Right gripper
+    74	G2_TOPIC = "/gripper2/joint_states"     # GUI Left gripper
+    75	STATUS_TOPIC = "/bimanual_teleop/status"
+    76	
+    77	ACTION_NAME = "/bimanual_teleop/follow_joint_trajectory"
+    78	
+    79	# Competing command paths that must have zero publishers.
+    80	JOINT_TRAJECTORY_TOPIC = "/bimanual_teleop/joint_trajectory"
+    81	TARGET_JOINT_STATE_TOPIC = "/bimanual_teleop/target_joint_state"
+    82	
+    83	
+    84	# ---------------------------------------------------------------------------
+    85	# Files and model format
+    86	# ---------------------------------------------------------------------------
+    87	
+    88	CHECKPOINT_DEFAULT = Path(
+    89	    "/home/cartin/workspaces/VGGT_ManiFlow_Perception/ManiFlow/data/outputs/"
+    90	    "cable_fps512_rgb_latest_best_20260713_180906/checkpoints/best.ckpt"
+    91	)
+    92	
+    93	ZARR_DEFAULT = Path(
+    94	    "/home/cartin/workspaces/ManiFlow_Policy/zarr/8jul(2).zarr"
+    95	)
+    96	
+    97	NUM_POINTS = 4096
+    98	ACTION_DIM = 14
+    99	EXPECTED_ACTION_STEPS = 15
+   100	
+   101	MAX_SYNC_NS = 100_000_000       # 100 ms
+   102	MAX_RECEIPT_AGE_S = 0.50
+   103	MAX_STATUS_AGE_S = 1.0
+   104	STARTUP_TIMEOUT_S = 40.0
+   105	OBSERVATION_STALL_TIMEOUT_S = 3.0
+   106	
+   107	
+   108	# ---------------------------------------------------------------------------
+   109	# Joint order and verified home pose
+   110	# ---------------------------------------------------------------------------
+   111	
+   112	ARM_SUFFIXES = [
+   113	    "shoulder_pan_joint",
+   114	    "shoulder_lift_joint",
+   115	    "elbow_joint",
+   116	    "wrist_1_joint",
+   117	    "wrist_2_joint",
+   118	    "wrist_3_joint",
+   119	]
+   120	
+   121	# Model state/action order:
+   122	# 0:6   robot1 / GUI Right Arm
+   123	# 6     gripper1 / GUI Right gripper
+   124	# 7:13  robot2 / GUI Left Arm
+   125	# 13    gripper2 / GUI Left gripper
+   126	MODEL_ARM_INDICES = np.asarray(
+   127	    [0, 1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12],
+   128	    dtype=np.int64,
+   129	)
+   130	
+   131	LEFT_COMMAND_NAMES = [
+   132	    "left_shoulder_pan",
+   133	    "left_shoulder_lift",
+   134	    "left_elbow",
+   135	    "left_wrist_1",
+   136	    "left_wrist_2",
+   137	    "left_wrist_3",
+   138	    "left_gripper",
+   139	]
+   140	
+   141	RIGHT_COMMAND_NAMES = [
+   142	    "right_shoulder_pan",
+   143	    "right_shoulder_lift",
+   144	    "right_elbow",
+   145	    "right_wrist_1",
+   146	    "right_wrist_2",
+   147	    "right_wrist_3",
+   148	    "right_gripper",
+   149	]
+   150	
+   151	DISPLAY_ARM_NAMES = [
+   152	    "right_shoulder_pan",
+   153	    "right_shoulder_lift",
+   154	    "right_elbow",
+   155	    "right_wrist_1",
+   156	    "right_wrist_2",
+   157	    "right_wrist_3",
+   158	    "left_shoulder_pan",
+   159	    "left_shoulder_lift",
+   160	    "left_elbow",
+   161	    "left_wrist_1",
+   162	    "left_wrist_2",
+   163	    "left_wrist_3",
+   164	]
+   165	
+   166	# Verified from the GUI and live ROS topics on 2026-07-02.
+   167	HOME_STATE = np.asarray(
+   168	    [
+   169	        # robot1 / GUI Right Arm
+   170	        -0.9578989188,
+   171	        -1.9195167027,
+   172	         2.5166903178,
+   173	        -3.4193426571,
+   174	        -2.0268357436,
+   175	         0.2502088547,
+   176	         1.0,                  # GUI Right gripper closed
+   177	
+   178	        # robot2 / GUI Left Arm
+   179	        -2.1549947898,
+   180	        -1.4351957601,
+   181	        -2.4564218521,
+   182	         0.5894071299,
+   183	        -4.1042850653,
+   184	        -0.2312176863,
+   185	         0.0,                  # GUI Left gripper open
+   186	    ],
+   187	    dtype=np.float32,
+   188	)
+   189	
+   190	
+   430	    print(
+   431	        "Using EMA:",
+   432	        getattr(workspace, "ema_model", None) is not None,
+   433	    )
+   434	
+   435	    return workspace, policy
+   436	
+   437	
+   438	# ---------------------------------------------------------------------------
+   439	# ROS node
+   440	# ---------------------------------------------------------------------------
+   441	
+   442	class ManiFlowDeployNode(Node):
+   443	    def __init__(
+   444	        self,
+   445	        policy,
+   446	        device: torch.device,
+   447	        zarr_path: Path,
+   448	        send_enabled: bool,
+   449	        duration_s: float,
+   450	        max_cycles: int,
+   451	        rate_hz: float,
+   452	        chunk_steps: int,
+   453	        point_period_s: float,
+   454	        max_step_rad: float,
+   455	        max_gripper_step: float,
+   456	        max_raw_jump_rad: float,
+   457	        home_tolerance_rad: float,
+   458	        max_state_drift_rad: float,
+   459	        report_every: int,
+   460	    ):
+   461	        super().__init__("deploy_maniflow_full_policy_v5")
+   462	
+   463	        self.policy = policy
+   464	        self.device = device
+   465	        self.send_enabled = send_enabled
+   466	        self.duration_s = duration_s
+   467	        self.max_cycles = max_cycles
+   468	        self.rate_hz = rate_hz
+   469	        self.minimum_cycle_period_s = 1.0 / rate_hz
+   470	        self.chunk_steps = chunk_steps
+   471	        self.point_period_s = point_period_s
+   472	        self.chunk_duration_s = chunk_steps * point_period_s
+   473	        self.max_step_rad = max_step_rad
+   474	        self.max_gripper_step = max_gripper_step
+   475	        self.max_raw_jump_rad = max_raw_jump_rad
+   476	        self.home_tolerance_rad = home_tolerance_rad
+   477	        self.max_state_drift_rad = max_state_drift_rad
+   478	        self.report_every = report_every
+   479	
+   480	        self.data_lock = threading.Lock()
+   481	        self.control_lock = threading.RLock()
+   482	
+   483	        self.latest = {
+   484	            "rgb": None,
+   485	            "depth": None,
+   486	            "robot1": None,
+   487	            "robot2": None,
+   488	            "gripper1": None,
+   489	            "gripper2": None,
+   490	        }
+   491	
+   492	        self.camera_matrix = None
+   493	        self.status = None
+   494	        self.status_receipt_wall = None
+   495	
+   496	        self.history = deque(maxlen=2)
+   497	        self.last_rgb_stamp = None
+   498	        self.last_valid_observation_wall = None
+   499	        self.rng = np.random.default_rng(0)
+   500	
+   501	        self.done = False
+   502	        self.exit_code = 1
+   503	        self.error_message: Optional[str] = None
+   504	
+   505	        self.startup_wall = time.monotonic()
+   506	        self.run_start_wall = None
+   507	        self.last_inference_start_wall = None
+   508	
+   509	        self.home_verified = False
+   510	
+   511	        self.inference_running = False
+   512	        self.inference_thread: Optional[threading.Thread] = None
+   513	
+   514	        self.pending_goal = None
+   515	        self.pending_goal_metadata = None
+   516	
+   517	        self.goal_in_flight = False
+   518	        self.goal_handle = None
+   519	        self.goal_start_wall = None
+   520	        self.cancel_requested = False
+   521	        self.cancel_pending_reason: Optional[str] = None
+   522	
+   523	        # The action server reports motion_plan_executing while one of our
+   524	        # own trajectory goals is running. After the result callback, the
+   525	        # status topic may lag briefly before returning to an idle state.
+   526	        # This flag prevents a new inference during that expected transition.
+   527	        self.awaiting_idle_after_goal = False
+   528	
+   529	        self.observation_count = 0
+   530	        self.inference_count = 0
+   531	        self.safe_prediction_count = 0
+   532	        self.rejected_prediction_count = 0
+   533	        self.goal_sent_count = 0
+   534	        self.goal_completed_count = 0
+   535	        self.goal_discarded_count = 0
+   536	
+   537	        self.inference_times = []
+   538	        self.inference_start_times = []
+   539	        self.sync_offsets_ms = []
+   540	        self.raw_arm_maxima = []
+   541	        self.goal_times = []
+   542	
+   543	        root = zarr.open(str(zarr_path), mode="r")
+   544	
+   545	        state_data = np.asarray(
+   546	            root["data/state"][:],
+   547	            dtype=np.float32,
+   548	        )
+   549	
+   550	        action_data = np.asarray(
+   551	            root["data/action"][:],
+   552	            dtype=np.float32,
+   553	        )
+   554	
+   555	        self.state_min = state_data.min(axis=0)
+   556	        self.state_max = state_data.max(axis=0)
+   557	        self.action_min = action_data.min(axis=0)
+   558	        self.action_max = action_data.max(axis=0)
+   559	
+   560	        self.action_client = ActionClient(
+   561	            self,
+   562	            FollowJointTrajectory,
+   563	            ACTION_NAME,
+   564	        )
+   565	
+   566	        self.create_subscription(
+   567	            CameraInfo,
+   568	            CAMERA_INFO_TOPIC,
+   569	            self.camera_info_callback,
+   570	            qos_profile_sensor_data,
+   571	        )
+   572	
+   573	        self.create_subscription(
+   574	            Image,
+   575	            RGB_TOPIC,
+   576	            lambda message: self.store("rgb", message),
+   577	            qos_profile_sensor_data,
+   578	        )
+   579	
+   580	        self.create_subscription(
+   581	            Image,
+   582	            DEPTH_TOPIC,
+   583	            lambda message: self.store("depth", message),
+   584	            qos_profile_sensor_data,
+   585	        )
+   586	
+   587	        self.create_subscription(
+   588	            JointState,
+   589	            R1_TOPIC,
+   590	            lambda message: self.store("robot1", message),
+   591	            qos_profile_sensor_data,
+   592	        )
+   593	
+   594	        self.create_subscription(
+   595	            JointState,
+   596	            R2_TOPIC,
+   597	            lambda message: self.store("robot2", message),
+   598	            qos_profile_sensor_data,
+   599	        )
+   600	
+   601	        self.create_subscription(
+   602	            JointState,
+   603	            G1_TOPIC,
+   604	            lambda message: self.store("gripper1", message),
+   605	            qos_profile_sensor_data,
+   606	        )
+   607	
+   608	        self.create_subscription(
+   609	            JointState,
+   610	            G2_TOPIC,
+   611	            lambda message: self.store("gripper2", message),
+   612	            qos_profile_sensor_data,
+   613	        )
+   614	
+   615	        self.create_subscription(
+   616	            String,
+   617	            STATUS_TOPIC,
+   618	            self.status_callback,
+   619	            10,
+   620	        )
+   621	
+   622	        # Poll faster than the roughly 29-30 Hz input stream.
+   623	        self.timer = self.create_timer(
+   624	            0.02,
+   625	            self.process,
+   626	        )
+   627	
+   628	    # ------------------------------------------------------------------
+   629	    # Basic state helpers
+   630	    # ------------------------------------------------------------------
+   750	    # ------------------------------------------------------------------
+   751	    # Main ROS timer
+   752	    # ------------------------------------------------------------------
+   753	
+   754	    def process(self):
+   755	        if self.done:
+   756	            return
+   757	
+   758	        now = time.monotonic()
+   759	
+   760	        self.monitor_active_goal(now)
+   761	
+   762	        if self.done:
+   763	            return
+   764	
+   765	        self.dispatch_pending_goal()
+   766	
+   767	        if self.done:
+   768	            return
+   769	
+   770	        # Once duration/cycle limit is reached, stop only after all work
+   771	        # and the last accepted goal have finished.
+   772	        if self.limits_reached():
+   773	            if self.control_idle():
+   774	                self.finish(0)
+   775	            return
+   776	
+   777	        if self.run_start_wall is None:
+   778	            if (
+   779	                now - self.startup_wall
+   780	                > STARTUP_TIMEOUT_S
+   781	            ):
+   782	                self.finish(
+   783	                    2,
+   784	                    "Timed out waiting for the first two "
+   785	                    "fresh synchronized observations.",
+   786	                )
+   787	                return
+   788	
+   789	        elif (
+   790	            self.last_valid_observation_wall is not None
+   791	            and (
+   792	                now - self.last_valid_observation_wall
+   793	                > OBSERVATION_STALL_TIMEOUT_S
+   794	            )
+   795	        ):
+   796	            if self.send_enabled:
+   797	                self.request_cancel_active_goal(
+   798	                    "Live observation pipeline stalled"
+   799	                )
+   800	
+   801	            self.finish(
+   802	                3,
+   803	                "The live observation pipeline stalled for "
+   804	                f"more than {OBSERVATION_STALL_TIMEOUT_S:.1f} s.",
+   805	            )
+   806	            return
+   807	
+   808	        observation_added = self.collect_latest_observation(
+   809	            now
+   810	        )
+   811	
+   812	        if self.done:
+   813	            return
+   814	
+   815	        # We schedule inference only after processing a genuinely new RGB
+   816	        # observation. This prevents repeatedly inferring on the same pair.
+   817	        if not observation_added:
+   818	            return
+   819	
+   820	        if len(self.history) < 2:
+   821	            return
+   822	
+   823	        with self.control_lock:
+   824	            if (
+   825	                self.inference_running
+   826	                or self.pending_goal is not None
+   827	                or self.goal_in_flight
+   828	                or self.awaiting_idle_after_goal
+   829	            ):
+   830	                return
+   831	
+   832	            if (
+   833	                self.last_inference_start_wall is not None
+   834	                and (
+   835	                    now - self.last_inference_start_wall
+   836	                    < self.minimum_cycle_period_s
+   837	                )
+   838	            ):
+   839	                return
+   840	
+   841	            point_cloud_np = np.stack(
+   842	                [item[0] for item in self.history],
+   843	                axis=0,
+   844	            )[None, ...]
+   845	
+   846	            agent_pos_np = np.stack(
+   847	                [item[1] for item in self.history],
+   848	                axis=0,
+   849	            )[None, ...]
+   850	
+   851	            max_sync_ns = int(
+   852	                self.history[-1][3]
+   853	            )
+   854	
+   855	            system_state = str(
+   856	                self.history[-1][4]
+   857	            )
+   858	
+   859	            self.inference_running = True
+   860	            self.last_inference_start_wall = now
+   861	
+   862	            if self.run_start_wall is None:
+   863	                self.run_start_wall = now
+   864	
+   865	            self.inference_thread = threading.Thread(
+   866	                target=self.run_inference_worker,
+   867	                args=(
+   868	                    point_cloud_np,
+   869	                    agent_pos_np,
+   870	                    max_sync_ns,
+   871	                    system_state,
+   872	                    now,
+   873	                ),
+   874	                daemon=True,
+   875	            )
+   876	
+   877	            self.inference_thread.start()
+   878	
+   879	    # ------------------------------------------------------------------
+   880	    # Observation collection and safety gates
+   881	    # ------------------------------------------------------------------
+   882	
+   883	    def collect_latest_observation(
+   884	        self,
+   885	        now: float,
+   886	    ) -> bool:
+   887	        with self.data_lock:
+   888	            if self.camera_matrix is None:
+   889	                return False
+   890	
+   891	            if any(
+   892	                item is None
+   893	                for item in self.latest.values()
+   894	            ):
+   895	                return False
+   896	
+   897	            if (
+   898	                self.status is None
+   899	                or self.status_receipt_wall is None
+   900	            ):
+   901	                return False
+   902	
+   903	            copied = dict(self.latest)
+   904	            camera_matrix = self.camera_matrix.copy()
+   905	            status = dict(self.status)
+   906	            status_age_s = (
+   907	                now - self.status_receipt_wall
+   908	            )
+   909	
+   910	        if status_age_s > MAX_STATUS_AGE_S:
+   911	            return False
+   912	
+   913	        rgb_msg, rgb_stamp, _ = copied["rgb"]
+   914	
+   915	        if rgb_stamp == self.last_rgb_stamp:
+   916	            return False
+   917	
+   918	        receipt_ages_s = {
+   919	            key: now - copied[key][2]
+   920	            for key in copied
+   921	        }
+   922	
+   923	        if any(
+   924	            age_s > MAX_RECEIPT_AGE_S
+   925	            for age_s in receipt_ages_s.values()
+   926	        ):
+   927	            return False
+   928	
+   929	        sync_offsets_ns = {
+   930	            key: abs(
+  1010	
+  1011	        joint_trajectory_publishers = self.count_publishers(
+  1012	            JOINT_TRAJECTORY_TOPIC
+  1013	        )
+  1014	
+  1015	        target_state_publishers = self.count_publishers(
+  1016	            TARGET_JOINT_STATE_TOPIC
+  1017	        )
+  1018	
+  1019	        if (
+  1020	            joint_trajectory_publishers != 0
+  1021	            or target_state_publishers != 0
+  1022	        ):
+  1023	            if self.send_enabled:
+  1024	                self.request_cancel_active_goal(
+  1025	                    "Another command source appeared"
+  1026	                )
+  1027	
+  1028	            self.finish(
+  1029	                5,
+  1030	                "Another command-topic publisher exists: "
+  1031	                f"joint_trajectory="
+  1032	                f"{joint_trajectory_publishers}, "
+  1033	                f"target_joint_state="
+  1034	                f"{target_state_publishers}",
+  1035	            )
+  1036	            return False
+  1037	
+  1038	        try:
+  1039	            rgb = decode_rgb(rgb_msg)
+  1040	
+  1041	            depth = decode_depth(
+  1042	                copied["depth"][0]
+  1043	            )
+  1044	
+  1045	            point_cloud = make_point_cloud(
+  1046	                depth,
+  1047	                rgb,
+  1048	                camera_matrix,
+  1049	                self.rng,
+  1050	            )
+  1051	
+  1052	            right_arm = extract_arm(
+  1053	                copied["robot1"][0],
+  1054	                "robot1",
+  1055	            )
+  1056	
+  1057	            left_arm = extract_arm(
+  1058	                copied["robot2"][0],
+  1059	                "robot2",
+  1060	            )
+  1061	
+  1062	            right_gripper = extract_gripper(
+  1063	                copied["gripper1"][0],
+  1064	                "right_gripper",
+  1065	            )
+  1066	
+  1067	            left_gripper = extract_gripper(
+  1068	                copied["gripper2"][0],
+  1069	                "left_gripper",
+  1070	            )
+  1071	
+  1072	            state = np.concatenate(
+  1073	                [
+  1074	                    right_arm,
+  1075	                    [right_gripper],
+  1076	                    left_arm,
+  1077	                    [left_gripper],
+  1078	                ]
+  1079	            ).astype(np.float32)
+  1080	
+  1081	        except Exception as exc:
+  1082	            self.finish(
+  1083	                6,
+  1084	                "Preprocessing failed: "
+  1085	                f"{type(exc).__name__}: {exc}",
+  1086	            )
+  1087	            return False
+  1088	
+  1089	        if (
+  1090	            self.send_enabled
+  1091	            and not self.home_verified
+  1092	        ):
+  1093	            arm_home_error = float(
+  1094	                np.max(
+  1095	                    np.abs(
+  1096	                        state[MODEL_ARM_INDICES]
+  1097	                        - HOME_STATE[MODEL_ARM_INDICES]
+  1098	                    )
+  1099	                )
+  1100	            )
+  1101	
+  1102	            right_gripper_error = abs(
+  1103	                float(state[6] - HOME_STATE[6])
+  1104	            )
+  1105	
+  1106	            left_gripper_error = abs(
+  1107	                float(state[13] - HOME_STATE[13])
+  1108	            )
+  1109	
+  1110	            if (
+  1111	                arm_home_error
+  1112	                > self.home_tolerance_rad
+  1113	                or right_gripper_error > 0.20
+  1114	                or left_gripper_error > 0.05
+  1115	            ):
+  1116	                self.finish(
+  1117	                    7,
+  1118	                    "SEND refused: robot is not sufficiently "
+  1119	                    "close to the verified home state. "
+  1120	                    f"Maximum arm error="
+  1121	                    f"{arm_home_error:.6f} rad, "
+  1122	                    f"right gripper error="
+  1123	                    f"{right_gripper_error:.6f}, "
+  1124	                    f"left gripper error="
+  1125	                    f"{left_gripper_error:.6f}.",
+  1126	                )
+  1127	                return False
+  1128	
+  1129	            print(
+  1130	                "HOME CHECK PASSED: "
+  1131	                f"maximum arm error="
+  1132	                f"{arm_home_error:.6f} rad",
+  1133	                flush=True,
+  1134	            )
+  1135	
+  1136	            self.home_verified = True
+  1137	
+  1138	        self.last_rgb_stamp = rgb_stamp
+  1139	        self.last_valid_observation_wall = now
+  1140	
+  1141	        self.history.append(
+  1142	            (
+  1143	                point_cloud,
+  1144	                state,
+  1145	                rgb_stamp,
+  1146	                max_sync_ns,
+  1147	                system_state,
+  1148	            )
+  1149	        )
+  1150	
+  1151	        self.observation_count += 1
+  1152	        return True
+  1153	
+  1154	    # ------------------------------------------------------------------
+  1155	    # Inference and target construction
+  1156	    # ------------------------------------------------------------------
+  1157	
+  1158	    def run_inference_worker(
+  1159	        self,
+  1160	        point_cloud_np: np.ndarray,
+  1161	        agent_pos_np: np.ndarray,
+  1162	        max_sync_ns: int,
+  1163	        system_state: str,
+  1164	        inference_start_wall: float,
+  1165	    ):
+  1166	        try:
+  1167	            current_state = (
+  1168	                agent_pos_np[0, -1].copy()
+  1169	            )
+  1170	
+  1171	            current_out_of_distribution = (
+  1172	                (current_state < self.state_min)
+  1173	                | (current_state > self.state_max)
+  1174	            )
+  1175	
+  1176	            if np.any(
+  1177	                current_out_of_distribution
+  1178	            ):
+  1179	                bad_dimensions = np.flatnonzero(
+  1180	                    current_out_of_distribution
+  1181	                ).tolist()
+  1182	
+  1183	                self.reject_or_finish(
+  1184	                    "Current state is outside the training "
+  1185	                    "range at dimensions "
+  1186	                    f"{bad_dimensions}",
+  1187	                    exit_code=8,
+  1188	                )
+  1189	                return
+  1190	
+  1191	            observation = {
+  1192	                "point_cloud": torch.from_numpy(
+  1193	                    point_cloud_np
+  1194	                ).to(self.device),
+  1195	                "agent_pos": torch.from_numpy(
+  1196	                    agent_pos_np
+  1197	                ).to(self.device),
+  1198	            }
+  1199	
+  1200	            # Keep the same deterministic sampling used by the audited
+  1201	            # one-step and continuous dry-run scripts.
+  1202	            torch.manual_seed(0)
+  1203	
+  1204	            if self.device.type == "cuda":
+  1205	                torch.cuda.manual_seed_all(0)
+  1206	                torch.cuda.synchronize()
+  1207	
+  1208	            inference_start = time.perf_counter()
+  1209	
+  1210	            with torch.inference_mode():
+  1211	                result = self.policy.predict_action(
+  1212	                    observation
+  1213	                )
+  1214	
+  1215	            if self.device.type == "cuda":
+  1216	                torch.cuda.synchronize()
+  1217	
+  1218	            inference_s = (
+  1219	                time.perf_counter()
+  1220	                - inference_start
+  1221	            )
+  1222	
+  1223	            prediction = (
+  1224	                result["action"][0]
+  1225	                .detach()
+  1226	                .cpu()
+  1227	                .numpy()
+  1228	                .astype(np.float32)
+  1229	            )
+  1230	
+  1231	            expected_shape = (
+  1232	                EXPECTED_ACTION_STEPS,
+  1233	                ACTION_DIM,
+  1234	            )
+  1235	
+  1236	            if prediction.shape != expected_shape:
+  1237	                self.reject_or_finish(
+  1238	                    "Unexpected result['action'] shape: "
+  1239	                    f"{prediction.shape}; "
+  1240	                    f"expected {expected_shape}",
+  1241	                    exit_code=9,
+  1242	                )
+  1243	                return
+  1244	
+  1245	            if not np.isfinite(
+  1246	                prediction
+  1247	            ).all():
+  1248	                self.reject_or_finish(
+  1249	                    "Prediction contains NaN or infinity.",
+  1250	                    exit_code=10,
+  1251	                )
+  1252	                return
+  1253	
+  1254	            raw_chunk = prediction[: self.chunk_steps].copy()
+  1255	            safe_chunk = np.empty_like(raw_chunk)
+  1256	
+  1257	            rejection_reasons = []
+  1258	            raw_arm_step_maxima = []
+  1259	            safe_arm_step_maxima = []
+  1260	            right_gripper_raw = []
+  1261	            left_gripper_raw = []
+  1262	            right_gripper_safe = []
+  1263	            left_gripper_safe = []
+  1264	
+  1265	            raw_previous = current_state.copy()
+  1266	            safe_previous = current_state.copy()
+  1267	
+  1268	            for point_index, model_target in enumerate(raw_chunk):
+  1269	                # Checkpoint #2 action convention:
+  1270	                # model output is a per-step delta, not an absolute joint target.
+  1271	                raw_step = model_target.copy()
+  1272	                raw_arm_step = raw_step[MODEL_ARM_INDICES]
+  1273	                raw_arm_step_max = float(np.max(np.abs(raw_arm_step)))
+  1274	                raw_arm_step_maxima.append(raw_arm_step_max)
+  1275	
+  1276	                if raw_arm_step_max > self.max_raw_jump_rad:
+  1277	                    rejection_reasons.append(
+  1278	                        f"point {point_index + 1}: raw arm step "
+  1279	                        f"{raw_arm_step_max:.6f} rad exceeds "
+  1280	                        f"{self.max_raw_jump_rad:.6f} rad"
+  1281	                    )
+  1282	
+  1283	                predicted_arm_out_of_range = (
+  1284	                    (model_target[MODEL_ARM_INDICES] < self.action_min[MODEL_ARM_INDICES])
+  1285	                    | (model_target[MODEL_ARM_INDICES] > self.action_max[MODEL_ARM_INDICES])
+  1286	                )
+  1287	                if np.any(predicted_arm_out_of_range):
+  1288	                    bad_dimensions = MODEL_ARM_INDICES[
+  1289	                        np.flatnonzero(predicted_arm_out_of_range)
+  1290	                    ].tolist()
+  1291	                    rejection_reasons.append(
+  1292	                        f"point {point_index + 1}: predicted arm action outside "
+  1293	                        f"training range at dimensions {bad_dimensions}"
+  1294	                    )
+  1295	
+  1296	                model_right = float(model_target[6])
+  1297	                model_left = float(model_target[13])
+  1298	                right_gripper_raw.append(model_right)
+  1299	                left_gripper_raw.append(model_left)
+  1300	
+  1301	                if not (-0.05 <= model_right <= 1.05):
+  1302	                    rejection_reasons.append(
+  1303	                        f"point {point_index + 1}: GUI Right gripper prediction "
+  1304	                        f"{model_right:.6f} is outside [-0.05, 1.05]"
+  1305	                    )
+  1306	                if not (-0.05 <= model_left <= 1.05):
+  1307	                    rejection_reasons.append(
+  1308	                        f"point {point_index + 1}: GUI Left gripper prediction "
+  1309	                        f"{model_left:.6f} is outside [-0.05, 1.05]"
+  1310	                    )
+  1311	
+  1312	                proposed_right_gripper = float(
+  1313	                    np.clip(safe_previous[6] + model_right, 0.0, 1.0)
+  1314	                )
+  1315	                proposed_left_gripper = float(
+  1316	                    np.clip(safe_previous[13] + model_left, 0.0, 1.0)
+  1317	                )
+  1318	
+  1319	                # The GUI Right gripper is the holding gripper. It stayed at 1.0
+  1320	                # throughout 99/100 demonstrations and had no within-episode
+  1321	                # transitions. Reject rather than execute an inferred opening.
+  1322	                if proposed_right_gripper < 0.50:
+  1323	                    rejection_reasons.append(
+  1324	                        f"point {point_index + 1}: GUI Right gripper target "
+  1325	                        f"{proposed_right_gripper:.6f} would open the demonstrated holding gripper"
+  1326	                    )
+  1327	
+  1328	                safe_target = safe_previous.copy()
+  1329	                safe_arm_step = np.clip(
+  1330	                    raw_arm_step,
+  1331	                    -self.max_step_rad,
+  1332	                    self.max_step_rad,
+  1333	                )
+  1334	                safe_target[MODEL_ARM_INDICES] = (
+  1335	                    safe_previous[MODEL_ARM_INDICES] + safe_arm_step
+  1336	                )
+  1337	                safe_arm_step_maxima.append(
+  1338	                    float(np.max(np.abs(safe_arm_step)))
+  1339	                )
+  1340	
+  1341	                # The checkpoint still chooses both gripper targets. We only
+  1342	                # clip them to [0, 1] and rate-limit adjacent trajectory points.
+  1343	                requested_right = proposed_right_gripper
+  1344	                requested_left = proposed_left_gripper
+  1345	                safe_target[6] = safe_previous[6] + float(
+  1346	                    np.clip(
+  1347	                        requested_right - float(safe_previous[6]),
+  1348	                        -self.max_gripper_step,
+  1349	                        self.max_gripper_step,
+  1350	                    )
+  1351	                )
+  1352	                safe_target[13] = safe_previous[13] + float(
+  1353	                    np.clip(
+  1354	                        requested_left - float(safe_previous[13]),
+  1355	                        -self.max_gripper_step,
+  1356	                        self.max_gripper_step,
+  1357	                    )
+  1358	                )
+  1359	                safe_target[6] = float(np.clip(safe_target[6], 0.0, 1.0))
+  1360	                safe_target[13] = float(np.clip(safe_target[13], 0.0, 1.0))
+  1361	
+  1362	                target_arm_out_of_range = (
+  1363	                    (safe_target[MODEL_ARM_INDICES] < self.state_min[MODEL_ARM_INDICES])
+  1364	                    | (safe_target[MODEL_ARM_INDICES] > self.state_max[MODEL_ARM_INDICES])
+  1365	                )
+  1366	                if np.any(target_arm_out_of_range):
+  1367	                    rejection_reasons.append(
+  1368	                        f"point {point_index + 1}: safety-limited arm target is "
+  1369	                        "outside the training range"
+  1370	                    )
+  1371	
+  1372	                safe_chunk[point_index] = safe_target
+  1373	                right_gripper_safe.append(float(safe_target[6]))
+  1374	                left_gripper_safe.append(float(safe_target[13]))
+  1375	                raw_previous = raw_previous + model_target
+  1376	                safe_previous = safe_target
+  1377	
+  1378	            # Avoid duplicate messages if more than one point triggers the same issue.
+  1379	            rejection_reasons = list(dict.fromkeys(rejection_reasons))
+  1380	            raw_arm_max = max(raw_arm_step_maxima, default=0.0)
+  1381	            clipped_arm_max = max(safe_arm_step_maxima, default=0.0)
+  1382	            with self.control_lock:
+  1383	                self.inference_count += 1
+  1384	                cycle = self.inference_count
+  1385	
+  1386	                self.inference_times.append(
+  1387	                    inference_s
+  1388	                )
+  1389	
+  1390	                self.inference_start_times.append(
+  2030	
+  2031	        if self.raw_arm_maxima:
+  2032	            values = np.asarray(
+  2033	                self.raw_arm_maxima,
+  2034	                dtype=np.float64,
+  2035	            )
+  2036	
+  2037	            print(
+  2038	                "Raw arm jump mean / max:",
+  2039	                f"{values.mean():.6f} / "
+  2040	                f"{values.max():.6f} rad",
+  2041	            )
+  2042	
+  2043	        if self.error_message:
+  2044	            print(
+  2045	                "Final error:",
+  2046	                self.error_message,
+  2047	            )
+  2048	
+  2049	        print(
+  2050	            "Exit code:",
+  2051	            self.exit_code,
+  2052	        )
+  2053	        print("=" * 78)
+  2054	
+  2055	
+  2056	# ---------------------------------------------------------------------------
+  2057	# CLI and main
+  2058	# ---------------------------------------------------------------------------
+  2059	
+  2060	def parse_args():
+  2061	    parser = argparse.ArgumentParser()
+  2062	
+  2063	    parser.add_argument(
+  2064	        "--checkpoint",
+  2065	        type=Path,
+  2066	        default=CHECKPOINT_DEFAULT,
+  2067	    )
+  2068	
+  2069	    parser.add_argument(
+  2070	        "--zarr",
+  2071	        type=Path,
+  2072	        default=ZARR_DEFAULT,
+  2073	    )
+  2074	
+  2075	    parser.add_argument(
+  2076	        "--duration",
+  2077	        type=float,
+  2078	        default=10.0,
+  2079	        help=(
+  2080	            "Run duration beginning with the first "
+  2081	            "inference cycle. Default: 10 seconds."
+  2082	        ),
+  2083	    )
+  2084	
+  2085	    parser.add_argument(
+  2086	        "--max-cycles",
+  2087	        type=int,
+  2088	        default=0,
+  2089	        help=(
+  2090	            "Maximum inference cycles. Zero means use "
+  2091	            "duration only. Default: 0."
+  2092	        ),
+  2093	    )
+  2094	
+  2095	    parser.add_argument(
+  2096	        "--rate-hz",
+  2097	        type=float,
+  2098	        default=2.0,
+  2099	        help=(
+  2100	            "Maximum inference-start rate. The achieved "
+  2101	            "send rate is lower because goals are sequential. "
+  2102	            "Default: 2 Hz."
+  2103	        ),
+  2104	    )
+  2105	
+  2106	    parser.add_argument(
+  2107	        "--chunk-steps",
+  2108	        type=int,
+  2109	        default=5,
+  2110	        help=(
+  2111	            "Number of consecutive predicted actions placed into each "
+  2112	            "trajectory goal. Range: 1-15. Default: 5."
+  2113	        ),
+  2114	    )
+  2115	
+  2116	    parser.add_argument(
+  2117	        "--point-period",
+  2118	        type=float,
+  2119	        default=0.10,
+  2120	        help=(
+  2121	            "Time between adjacent trajectory points. Range: 0.05-0.50 s. "
+  2122	            "Default: 0.10 s."
+  2123	        ),
+  2124	    )
+  2125	
+  2126	    parser.add_argument(
+  2127	        "--max-step-rad",
+  2128	        type=float,
+  2129	        default=0.005,
+  2130	        help=(
+  2131	            "Maximum commanded change for every arm joint "
+  2132	            "per goal. Maximum permitted: 0.020 rad."
+  2133	        ),
+  2134	    )
+  2135	
+  2136	    parser.add_argument(
+  2137	        "--max-gripper-step",
+  2138	        type=float,
+  2139	        default=0.35,
+  2140	        help=(
+  2141	            "Maximum change of either gripper between adjacent trajectory "
+  2142	            "points. Range: 0.05-1.0. Default: 0.35."
+  2143	        ),
+  2144	    )
+  2145	
+  2146	    parser.add_argument(
+  2147	        "--max-raw-jump-rad",
+  2148	        type=float,
+  2149	        default=0.05,
+  2150	        help=(
+  2151	            "Reject if the largest raw predicted arm jump "
+  2152	            "exceeds this. Default: 0.05 rad."
+  2153	        ),
+  2154	    )
+  2155	
+  2156	    parser.add_argument(
+  2157	        "--home-tolerance-rad",
+  2158	        type=float,
+  2159	        default=0.10,
+  2160	        help=(
+  2161	            "SEND requires each arm joint to begin within "
+  2162	            "this distance of the verified home pose. "
+  2163	            "Default: 0.10 rad."
+  2164	        ),
+  2165	    )
+  2166	
+  2167	    parser.add_argument(
+  2168	        "--max-state-drift-rad",
+  2169	        type=float,
+  2170	        default=0.01,
+  2171	        help=(
+  2172	            "Discard a computed goal if live feedback moved "
+  2173	            "this far before dispatch. Default: 0.01 rad."
+  2174	        ),
+  2175	    )
+  2176	
+  2177	    parser.add_argument(
+  2178	        "--report-every",
+  2179	        type=int,
+  2180	        default=10,
+  2181	        help=(
+  2182	            "Print the full arm/gripper prediction report "
+  2183	            "every N cycles. Default: 10."
+  2184	        ),
+  2185	    )
+  2186	
+  2187	    parser.add_argument(
+  2188	        "--send",
+  2189	        action="store_true",
+  2190	        help=(
+  2191	            "Actually send guarded full 14-D multi-point goals. "
+  2192	            "Default is dry run."
+  2193	        ),
+  2194	    )
+  2195	
+  2196	    parser.add_argument(
+  2197	        "--confirm",
+  2198	        default="",
+  2199	    )
+  2200	
+  2201	    args = parser.parse_args()
+  2202	
+  2203	    if (
+  2204	        args.send
+  2205	        and args.confirm
+  2206	        != "SEND_FULL_MANIFLOW_14D"
+  2207	    ):
+  2208	        parser.error(
+  2209	            "To send commands, use: "
+  2210	            "--send "
+  2211	            "--confirm SEND_FULL_MANIFLOW_14D"
+  2212	        )
+  2213	
+  2214	    if args.duration <= 0:
+  2215	        parser.error(
+  2216	            "--duration must be positive"
+  2217	        )
+  2218	
+  2219	    if args.max_cycles < 0:
+  2220	        parser.error(
+  2221	            "--max-cycles cannot be negative"
+  2222	        )
+  2223	
+  2224	    if (
+  2225	        args.rate_hz <= 0
+  2226	        or args.rate_hz > 5.0
+  2227	    ):
+  2228	        parser.error(
+  2229	            "--rate-hz must be greater than 0 "
+  2230	            "and no more than 5"
+  2231	        )
+  2232	
+  2233	    if args.chunk_steps < 1 or args.chunk_steps > EXPECTED_ACTION_STEPS:
+  2234	        parser.error(
+  2235	            f"--chunk-steps must be between 1 and {EXPECTED_ACTION_STEPS}"
+  2236	        )
+  2237	
+  2238	    if args.point_period < 0.05 or args.point_period > 0.50:
+  2239	        parser.error(
+  2240	            "--point-period must be between 0.05 and 0.50 seconds"
+  2241	        )
+  2242	
+  2243	    if (
+  2244	        args.max_step_rad <= 0
+  2245	        or args.max_step_rad > 0.020
+  2246	    ):
+  2247	        parser.error(
+  2248	            "--max-step-rad must be greater than 0 "
+  2249	            "and no more than 0.020"
+  2250	        )
+  2251	
+  2252	    if args.max_gripper_step < 0.05 or args.max_gripper_step > 1.0:
+  2253	        parser.error(
+  2254	            "--max-gripper-step must be between 0.05 and 1.0"
+  2255	        )
+  2256	
+  2257	    if args.max_raw_jump_rad <= 0:
+  2258	        parser.error(
+  2259	            "--max-raw-jump-rad must be positive"
+  2260	        )
+  2261	
+  2262	    if (
+  2263	        args.home_tolerance_rad <= 0
+  2264	        or args.home_tolerance_rad > 0.20
+  2265	    ):
+  2266	        parser.error(
+  2267	            "--home-tolerance-rad must be greater "
+  2268	            "than 0 and no more than 0.20"
+  2269	        )
+  2270	
+  2271	    if (
+  2272	        args.max_state_drift_rad <= 0
+  2273	        or args.max_state_drift_rad > 0.05
+  2274	    ):
+  2275	        parser.error(
+  2276	            "--max-state-drift-rad must be greater "
+  2277	            "than 0 and no more than 0.05"
+  2278	        )
+  2279	
+  2280	    if args.report_every <= 0:
+  2281	        parser.error(
+  2282	            "--report-every must be positive"
+  2283	        )
+  2284	
+  2285	    return args
+  2286	
+  2287	
+  2288	def main():
+  2289	    args = parse_args()
+  2290	
+  2291	    if not args.checkpoint.exists():
+  2292	        raise FileNotFoundError(
+  2293	            args.checkpoint
+  2294	        )
+  2295	
+  2296	    if not args.zarr.exists():
+  2297	        raise FileNotFoundError(
+  2298	            args.zarr
+  2299	        )
+  2300	
+  2301	    device = torch.device(
+  2302	        "cuda:0"
+  2303	        if torch.cuda.is_available()
+  2304	        else "cpu"
+  2305	    )
+  2306	
+  2307	    print("=" * 78)
+  2308	    print("MANIFLOW FPS512 RGB DEPLOYMENT — CHECKPOINT #2")
+  2309	    print("=" * 78)
+  2310	    print(
+  2311	        "Mode:",
+  2312	        "SEND — FULL 14-D MULTI-POINT POLICY"
+  2313	        if args.send
+  2314	        else "DRY RUN — FULL 14-D CHUNK PREVIEW, NO COMMANDS",
+  2315	    )
+  2316	    print("Device:", device)
+  2317	
+  2318	    if device.type == "cuda":
+  2319	        print(
+  2320	            "GPU:",
+  2321	            torch.cuda.get_device_name(0),
+  2322	        )
+  2323	
+  2324	    print(
+  2325	        "Requested maximum inference rate:",
+  2326	        args.rate_hz,
+  2327	        "Hz",
+  2328	    )
+  2329	    print(
+  2330	        "Duration:",
+  2331	        args.duration,
+  2332	        "s",
+  2333	    )
+  2334	    print(
+  2335	        "Maximum cycles:",
+  2336	        args.max_cycles
+  2337	        if args.max_cycles > 0
+  2338	        else "duration only",
+  2339	    )
+  2340	    print(
+  2341	        "Chunk steps:",
+  2342	        args.chunk_steps,
+  2343	    )
+  2344	    print(
+  2345	        "Point period:",
+  2346	        args.point_period,
+  2347	        "s",
+  2348	    )
+  2349	    print(
+  2350	        "Chunk duration:",
+  2351	        args.chunk_steps * args.point_period,
+  2352	        "s",
+  2353	    )
+  2354	    print(
+  2355	        "Maximum per-joint arm step:",
+  2356	        args.max_step_rad,
+  2357	        "rad",
+  2358	    )
+  2359	    print(
+  2360	        "Raw-jump rejection threshold:",
+  2361	        args.max_raw_jump_rad,
+  2362	        "rad",
+  2363	    )
+  2364	    print(
+  2365	        "Expected policy action shape:",
+  2366	        "(1, 15, 14)",
+  2367	    )
+  2368	    print(
+  2369	        "Model-controlled grippers enabled:",
+  2370	        "YES in send mode; previewed in dry mode",
+  2371	    )
+  2372	    print(
+  2373	        "Maximum gripper step per trajectory point:",
+  2374	        args.max_gripper_step,
+  2375	    )
+  2376	    print("=" * 78)
+  2377	
+  2378	    workspace, policy = load_policy(
+  2379	        args.checkpoint,
+  2380	        device,
+  2381	    )
+  2382	
+  2383	    rclpy.init()
+  2384	
+  2385	    node = ManiFlowDeployNode(
+  2386	        policy=policy,
+  2387	        device=device,
+  2388	        zarr_path=args.zarr,
+  2389	        send_enabled=args.send,
+  2390	        duration_s=args.duration,
+  2391	        max_cycles=args.max_cycles,
+  2392	        rate_hz=args.rate_hz,
+  2393	        chunk_steps=args.chunk_steps,
+  2394	        point_period_s=args.point_period,
+  2395	        max_step_rad=args.max_step_rad,
+  2396	        max_gripper_step=args.max_gripper_step,
+  2397	        max_raw_jump_rad=args.max_raw_jump_rad,
+  2398	        home_tolerance_rad=args.home_tolerance_rad,
+  2399	        max_state_drift_rad=args.max_state_drift_rad,
+  2400	        report_every=args.report_every,
+  2401	    )
+  2402	
+  2403	    executor = MultiThreadedExecutor(
+  2404	        num_threads=4
+  2405	    )
+  2406	
+  2407	    executor.add_node(node)
+  2408	
+  2409	    try:
+  2410	        while (
+  2411	            rclpy.ok()
+  2412	            and not node.done
+  2413	        ):
+  2414	            executor.spin_once(
+  2415	                timeout_sec=0.1
+  2416	            )
+  2417	
+  2418	    except KeyboardInterrupt:
+  2419	        print(
+  2420	            "\nCtrl+C received.",

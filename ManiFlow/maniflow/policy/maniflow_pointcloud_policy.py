@@ -38,6 +38,8 @@ class ManiFlowTransformerPointcloudPolicy(BasePolicy):
             downsample_points=False,
             pre_norm_modality=False,
             language_conditioned=False,
+            use_vggt_scene_tokens=False,
+            vggt_token_dim=2048,
             # consistency flow training parameters
             flow_batch_ratio=0.75,
             consistency_batch_ratio=0.25,
@@ -60,7 +62,11 @@ class ManiFlowTransformerPointcloudPolicy(BasePolicy):
             raise NotImplementedError(f"Unsupported action shape {action_shape}")
             
         obs_shape_meta = shape_meta['obs']
-        obs_dict = dict_apply(obs_shape_meta, lambda x: x['shape'])
+        obs_shape_meta_encoder = {
+            k: v for k, v in obs_shape_meta.items()
+            if k != "vggt_scene_tokens"
+        }
+        obs_dict = dict_apply(obs_shape_meta_encoder, lambda x: x['shape'])
 
         # create observation encoder
         self.encoder_type = encoder_type
@@ -112,6 +118,17 @@ class ManiFlowTransformerPointcloudPolicy(BasePolicy):
         
         self.obs_encoder = obs_encoder
         self.model = model
+
+        self.use_vggt_scene_tokens = use_vggt_scene_tokens
+        self.vggt_token_dim = vggt_token_dim
+        if self.use_vggt_scene_tokens:
+            self.vggt_proj = torch.nn.Sequential(
+                torch.nn.LayerNorm(vggt_token_dim),
+                torch.nn.Linear(vggt_token_dim, obs_feature_dim),
+            )
+            cprint("[ManiFlowTransformerPointcloudPolicy] VGGT scene tokens enabled", "cyan")
+        else:
+            self.vggt_proj = None
         
         self.normalizer = LinearNormalizer()
         self.horizon = horizon
@@ -179,8 +196,12 @@ class ManiFlowTransformerPointcloudPolicy(BasePolicy):
         obs_dict: must include "obs" key
         result: must include "action" key
         """
-        # normalize input
-        nobs = self.normalizer.normalize(obs_dict)
+        # normalize input, but keep VGGT tokens raw
+        raw_vggt = obs_dict.get("vggt_scene_tokens", None)
+        obs_for_norm = {k: v for k, v in obs_dict.items() if k != "vggt_scene_tokens"}
+        nobs = self.normalizer.normalize(obs_for_norm)
+        if raw_vggt is not None:
+            nobs["vggt_scene_tokens"] = raw_vggt
         if not self.use_pc_color:
             nobs['point_cloud'] = nobs['point_cloud'][..., :3]
         
@@ -206,8 +227,16 @@ class ManiFlowTransformerPointcloudPolicy(BasePolicy):
         
         # condition through visual feature
         this_nobs = dict_apply(nobs, lambda x: x[:,:To,...].reshape(-1,*x.shape[2:]).to(device))
-        nobs_features = self.obs_encoder(this_nobs)
+        encoder_nobs = {k: v for k, v in this_nobs.items() if k != "vggt_scene_tokens"}
+        nobs_features = self.obs_encoder(encoder_nobs)
         vis_cond = nobs_features.reshape(B, -1, Do) # B, self.n_obs_steps*L, Do
+
+        if self.use_vggt_scene_tokens:
+            vggt = this_nobs.get("vggt_scene_tokens", None)
+            assert vggt is not None, "vggt_scene_tokens required when use_vggt_scene_tokens=True"
+            vggt_features = self.vggt_proj(vggt.to(dtype=nobs_features.dtype))
+            vggt_features = vggt_features.reshape(B, -1, Do)
+            vis_cond = torch.cat([vis_cond, vggt_features], dim=1)
         # empty data for action
         cond_data = torch.zeros(size=(B, T, Da), device=device, dtype=dtype)
 
@@ -472,8 +501,12 @@ class ManiFlowTransformerPointcloudPolicy(BasePolicy):
         return traj
 
     def compute_loss(self, batch, ema_model=None, **kwargs):
-        # normalize input
-        nobs = self.normalizer.normalize(batch['obs'])
+        # normalize input, but keep VGGT tokens raw
+        raw_vggt = batch['obs'].get("vggt_scene_tokens", None)
+        obs_for_norm = {k: v for k, v in batch['obs'].items() if k != "vggt_scene_tokens"}
+        nobs = self.normalizer.normalize(obs_for_norm)
+        if raw_vggt is not None:
+            nobs["vggt_scene_tokens"] = raw_vggt
         nactions = self.normalizer['action'].normalize(batch['action']).to(self.device)
 
         if not self.use_pc_color:
@@ -498,8 +531,16 @@ class ManiFlowTransformerPointcloudPolicy(BasePolicy):
         # reshape B, T, ... to B*T
         this_nobs = dict_apply(nobs, 
             lambda x: x[:,:self.n_obs_steps,...].reshape(-1,*x.shape[2:]).to(self.device))
-        nobs_features = self.obs_encoder(this_nobs)
+        encoder_nobs = {k: v for k, v in this_nobs.items() if k != "vggt_scene_tokens"}
+        nobs_features = self.obs_encoder(encoder_nobs)
         vis_cond = nobs_features.reshape(batch_size, -1, self.obs_feature_dim)
+
+        if self.use_vggt_scene_tokens:
+            vggt = this_nobs.get("vggt_scene_tokens", None)
+            assert vggt is not None, "vggt_scene_tokens required when use_vggt_scene_tokens=True"
+            vggt_features = self.vggt_proj(vggt.to(dtype=nobs_features.dtype))
+            vggt_features = vggt_features.reshape(batch_size, -1, self.obs_feature_dim)
+            vis_cond = torch.cat([vis_cond, vggt_features], dim=1)
         this_n_point_cloud = this_nobs['point_cloud'].reshape(batch_size,-1, *this_nobs['point_cloud'].shape[1:])
         this_n_point_cloud = this_n_point_cloud[..., :3]
 

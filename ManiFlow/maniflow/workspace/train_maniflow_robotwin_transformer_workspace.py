@@ -166,7 +166,8 @@ class TrainManiFlowRoboTwinTransformerWorkspace:
         env_runner = hydra.utils.instantiate(
             cfg.robotwin_task.env_runner,
             output_dir=self.output_dir)
-        assert isinstance(env_runner, BaseRunner)
+        if env_runner is not None:
+            assert isinstance(env_runner, BaseRunner)
         
         cfg.logging.name = str(cfg.robotwin_task.name)
         cprint("-----------------------------", "yellow")

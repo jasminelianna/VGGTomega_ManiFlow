@@ -1,0 +1,181 @@
+    def predict_action(self, obs_dict: Dict[str, torch.Tensor]) -> Dict[str, torch.Tensor]:
+        """
+        obs_dict: must include "obs" key
+        result: must include "action" key
+        """
+        # normalize input, but keep VGGT tokens raw
+        raw_vggt = obs_dict.get("vggt_scene_tokens", None)
+        obs_for_norm = {k: v for k, v in obs_dict.items() if k != "vggt_scene_tokens"}
+        nobs = self.normalizer.normalize(obs_for_norm)
+        if raw_vggt is not None:
+            nobs["vggt_scene_tokens"] = raw_vggt
+        if not self.use_pc_color:
+            nobs['point_cloud'] = nobs['point_cloud'][..., :3]
+        
+        value = next(iter(nobs.values()))
+        B, To = value.shape[:2]
+        T = self.horizon
+        Da = self.action_dim
+        Do = self.obs_feature_dim
+        To = self.n_obs_steps
+
+        # build input
+        device = self.device
+        dtype = self.dtype
+
+        # handle different ways of passing observation
+        vis_cond = None
+        lang_cond = None
+
+        if self.language_conditioned:
+            # assume nobs has 'task_name' key for language condition
+            lang_cond = nobs.get('task_name', None)
+            assert lang_cond is not None, "Language goal is required"
+        
+        # condition through visual feature
+        this_nobs = dict_apply(nobs, lambda x: x[:,:To,...].reshape(-1,*x.shape[2:]).to(device))
+        encoder_nobs = {k: v for k, v in this_nobs.items() if k != "vggt_scene_tokens"}
+        nobs_features = self.obs_encoder(encoder_nobs)
+        vis_cond = nobs_features.reshape(B, -1, Do) # B, self.n_obs_steps*L, Do
+
+        if self.use_vggt_scene_tokens:
+            vggt = this_nobs.get("vggt_scene_tokens", None)
+            assert vggt is not None, "vggt_scene_tokens required when use_vggt_scene_tokens=True"
+            vggt_features = self.vggt_proj(vggt.to(dtype=nobs_features.dtype))
+            vggt_features = vggt_features.reshape(B, -1, Do)
+            vis_cond = torch.cat([vis_cond, vggt_features], dim=1)
+        # empty data for action
+        cond_data = torch.zeros(size=(B, T, Da), device=device, dtype=dtype)
+
+        # run sampling
+        nsample = self.conditional_sample(
+            cond_data, 
+            vis_cond=vis_cond,
+            lang_cond=lang_cond,
+            **self.kwargs)
+        
+        # unnormalize prediction
+        naction_pred = nsample[...,:Da]
+        action_pred = self.normalizer['action'].unnormalize(naction_pred)
+
+        # get action
+        start = To - 1
+        end = start + self.n_action_steps
+        action = action_pred[:,start:end]
+        
+        # get prediction
+        result = {
+            'action': action,
+            'action_pred': action_pred,
+        }
+        
+        return result
+
+    # ========= training  ============
+    def set_normalizer(self, normalizer: LinearNormalizer):
+        self.normalizer.load_state_dict(normalizer.state_dict())
+    
+    def get_optimizer(
+            self, 
+            lr: float,
+            weight_decay: float,
+            obs_encoder_lr: float = None,
+            obs_encoder_weight_decay: float = None,
+            betas: Tuple[float, float] = (0.9, 0.95)
+        ) -> torch.optim.Optimizer:
+        optim_groups = self.model.get_optim_groups(
+            weight_decay=weight_decay)
+        
+        backbone_params = list()
+        other_obs_params = list()
+        if obs_encoder_lr is not None:
+            cprint(f"[ManiFlowTransformerPointcloudPolicy] Use different lr for obs_encoder: {obs_encoder_lr}", "yellow")
+            for key, value in self.obs_encoder.named_parameters():
+                if key.startswith('key_model_map'):
+                    backbone_params.append(value)
+                else:
+                    other_obs_params.append(value)
+            optim_groups.append({
+                "params": backbone_params,
+                "weight_decay": obs_encoder_weight_decay,
+                "lr": obs_encoder_lr # for fine tuning
+            })
+            optim_groups.append({
+                "params": other_obs_params,
+                "weight_decay": obs_encoder_weight_decay
+            })
+        optimizer = torch.optim.AdamW(
+            optim_groups, lr=lr, betas=betas
+        )
+        return optimizer
+    
+    def sample_t(self, batch_size, mode="uniform"):
+        """
+        Sample t for flow matching or consistency training.
+        """
+        if mode == "uniform":
+            t = torch.rand((batch_size,), device=self.device)
+        elif mode == "lognorm":
+            t = sample_logit_normal(batch_size, m=self.lognorm_m, s=self.lognorm_s, device=self.device)
+        elif mode == "mode":
+            t = sample_mode(batch_size, s=self.mode_s, device=self.device)
+        elif mode == "cosmap":
+            t = sample_cosmap(batch_size, device=self.device)
+        elif mode == "beta":
+            t = sample_beta(batch_size, device=self.device)
+        elif mode == "discrete":
+            t = torch.randint(low=0, high=self.denoise_timesteps, size=(batch_size,)).float()
+            t = t / self.denoise_timesteps
+        else:
+            raise ValueError(f" Unsupported sample_t_mode {mode}. Choose from 'uniform', 'lognorm', 'mode', 'cosmap', 'beta', 'discrete'.")
+        return t
+
+    def sample_dt(self, batch_size, sample_dt_mode="uniform"):
+        """
+        Sample dt for consistency training.
+        """
+        if sample_dt_mode == "uniform":
+            dt = torch.rand((batch_size,), device=self.device)
+        else:
+            raise ValueError(f"Unsupported sample_dt_mode {sample_dt_mode}")
+        
+        return dt
+    
+    def linear_interpolate(self, noise, target, timestep, epsilon=0.0):
+        """
+        Linear interpolation between noise and target data with optional noise preservation.
+        
+        Args:
+            noise (Tensor): Initial noise at t=0
+            target (Tensor): Target data point at t=1  
+            timestep (float): Interpolation parameter in [0, 1]
+                            t=0 returns pure noise, t=1 returns target + epsilon*noise
+            epsilon (float): Noise preservation factor. Controls minimum noise retained.
+                            Default 0.0 for standard linear interpolation.
+                            
+        Returns:
+            Tensor: Interpolated data point at given timestep
+            
+        Examples:
+            >>> # Standard linear interpolation (epsilon=0)
+            >>> result = linear_interpolate(noise, data, 0.5)  # 50% noise + 50% data
+            
+            >>> # With noise preservation (epsilon=0.01) 
+            >>> result = linear_interpolate(noise, data, 1.0, epsilon=0.01)  # data + 1% noise
+        """
+        # Calculate noise coefficient with epsilon adjustment
+        noise_coeff = 1.0 - (1.0 - epsilon) * timestep
+        
+        # Linear combination: preserved_noise + scaled_target
+        interpolated_data_point = noise_coeff * noise + timestep * target
+        
+        return interpolated_data_point
+
+    
+    def get_flow_velocity(self, actions, **model_kwargs):
+        """
+        Get flow velocity targets for training.
+        Flow training is used to train the model to predict instantaneous velocity given a timestep.
+        """
+        target_dict = {}
+        

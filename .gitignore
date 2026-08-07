@@ -79,3 +79,10 @@ checkpoints/
 
 # Local diagnostics
 inspection_outputs/
+
+# Local training/model artifacts
+*.ckpt
+**/wandb/**/run-*.wandb
+**/wandb/**/debug*.log
+**/wandb/wandb-resume.json
+**/train.pid

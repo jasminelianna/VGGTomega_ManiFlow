@@ -1,0 +1,236 @@
+
+        self.observation_count += 1
+        return True
+
+    # ------------------------------------------------------------------
+    # Inference and target construction
+    # ------------------------------------------------------------------
+
+    def run_inference_worker(
+        self,
+        point_cloud_np: np.ndarray,
+        agent_pos_np: np.ndarray,
+        max_sync_ns: int,
+        system_state: str,
+        inference_start_wall: float,
+    ):
+        try:
+            current_state = (
+                agent_pos_np[0, -1].copy()
+            )
+
+            current_out_of_distribution = (
+                (current_state < self.state_min)
+                | (current_state > self.state_max)
+            )
+
+            if np.any(
+                current_out_of_distribution
+            ):
+                bad_dimensions = np.flatnonzero(
+                    current_out_of_distribution
+                ).tolist()
+
+                self.reject_or_finish(
+                    "Current state is outside the training "
+                    "range at dimensions "
+                    f"{bad_dimensions}",
+                    exit_code=8,
+                )
+                return
+
+            observation = {
+                "point_cloud": torch.from_numpy(
+                    point_cloud_np
+                ).to(self.device),
+                "agent_pos": torch.from_numpy(
+                    agent_pos_np
+                ).to(self.device),
+            }
+
+            # Keep the same deterministic sampling used by the audited
+            # one-step and continuous dry-run scripts.
+            torch.manual_seed(0)
+
+            if self.device.type == "cuda":
+                torch.cuda.manual_seed_all(0)
+                torch.cuda.synchronize()
+
+            inference_start = time.perf_counter()
+
+            with torch.inference_mode():
+                result = self.policy.predict_action(
+                    observation
+                )
+
+            if self.device.type == "cuda":
+                torch.cuda.synchronize()
+
+            inference_s = (
+                time.perf_counter()
+                - inference_start
+            )
+
+            prediction = (
+                result["action"][0]
+                .detach()
+                .cpu()
+                .numpy()
+                .astype(np.float32)
+            )
+
+            expected_shape = (
+                EXPECTED_ACTION_STEPS,
+                ACTION_DIM,
+            )
+
+            if prediction.shape != expected_shape:
+                self.reject_or_finish(
+                    "Unexpected result['action'] shape: "
+                    f"{prediction.shape}; "
+                    f"expected {expected_shape}",
+                    exit_code=9,
+                )
+                return
+
+            if not np.isfinite(
+                prediction
+            ).all():
+                self.reject_or_finish(
+                    "Prediction contains NaN or infinity.",
+                    exit_code=10,
+                )
+                return
+
+            raw_chunk = prediction[: self.chunk_steps].copy()
+            safe_chunk = np.empty_like(raw_chunk)
+
+            rejection_reasons = []
+            raw_arm_step_maxima = []
+            safe_arm_step_maxima = []
+            right_gripper_raw = []
+            left_gripper_raw = []
+            right_gripper_safe = []
+            left_gripper_safe = []
+
+            raw_previous = current_state.copy()
+            safe_previous = current_state.copy()
+
+            for point_index, model_target in enumerate(raw_chunk):
+                # Checkpoint #2 action convention:
+                # model output is a per-step delta, not an absolute joint target.
+                raw_step = model_target.copy()
+                raw_arm_step = raw_step[MODEL_ARM_INDICES]
+                raw_arm_step_max = float(np.max(np.abs(raw_arm_step)))
+                raw_arm_step_maxima.append(raw_arm_step_max)
+
+                if raw_arm_step_max > self.max_raw_jump_rad:
+                    rejection_reasons.append(
+                        f"point {point_index + 1}: raw arm step "
+                        f"{raw_arm_step_max:.6f} rad exceeds "
+                        f"{self.max_raw_jump_rad:.6f} rad"
+                    )
+
+                predicted_arm_out_of_range = (
+                    (model_target[MODEL_ARM_INDICES] < self.action_min[MODEL_ARM_INDICES])
+                    | (model_target[MODEL_ARM_INDICES] > self.action_max[MODEL_ARM_INDICES])
+                )
+                if np.any(predicted_arm_out_of_range):
+                    bad_dimensions = MODEL_ARM_INDICES[
+                        np.flatnonzero(predicted_arm_out_of_range)
+                    ].tolist()
+                    rejection_reasons.append(
+                        f"point {point_index + 1}: predicted arm action outside "
+                        f"training range at dimensions {bad_dimensions}"
+                    )
+
+                model_right = float(model_target[6])
+                model_left = float(model_target[13])
+                right_gripper_raw.append(model_right)
+                left_gripper_raw.append(model_left)
+
+                if not (-0.05 <= model_right <= 1.05):
+                    rejection_reasons.append(
+                        f"point {point_index + 1}: GUI Right gripper prediction "
+                        f"{model_right:.6f} is outside [-0.05, 1.05]"
+                    )
+                if not (-0.05 <= model_left <= 1.05):
+                    rejection_reasons.append(
+                        f"point {point_index + 1}: GUI Left gripper prediction "
+                        f"{model_left:.6f} is outside [-0.05, 1.05]"
+                    )
+
+                proposed_right_gripper = float(
+                    np.clip(safe_previous[6] + model_right, 0.0, 1.0)
+                )
+                proposed_left_gripper = float(
+                    np.clip(safe_previous[13] + model_left, 0.0, 1.0)
+                )
+
+                # The GUI Right gripper is the holding gripper. It stayed at 1.0
+                # throughout 99/100 demonstrations and had no within-episode
+                # transitions. Reject rather than execute an inferred opening.
+                if proposed_right_gripper < 0.50:
+                    rejection_reasons.append(
+                        f"point {point_index + 1}: GUI Right gripper target "
+                        f"{proposed_right_gripper:.6f} would open the demonstrated holding gripper"
+                    )
+
+                safe_target = safe_previous.copy()
+                safe_arm_step = np.clip(
+                    raw_arm_step,
+                    -self.max_step_rad,
+                    self.max_step_rad,
+                )
+                safe_target[MODEL_ARM_INDICES] = (
+                    safe_previous[MODEL_ARM_INDICES] + safe_arm_step
+                )
+                safe_arm_step_maxima.append(
+                    float(np.max(np.abs(safe_arm_step)))
+                )
+
+                # The checkpoint still chooses both gripper targets. We only
+                # clip them to [0, 1] and rate-limit adjacent trajectory points.
+                requested_right = proposed_right_gripper
+                requested_left = proposed_left_gripper
+                safe_target[6] = safe_previous[6] + float(
+                    np.clip(
+                        requested_right - float(safe_previous[6]),
+                        -self.max_gripper_step,
+                        self.max_gripper_step,
+                    )
+                )
+                safe_target[13] = safe_previous[13] + float(
+                    np.clip(
+                        requested_left - float(safe_previous[13]),
+                        -self.max_gripper_step,
+                        self.max_gripper_step,
+                    )
+                )
+                safe_target[6] = float(np.clip(safe_target[6], 0.0, 1.0))
+                safe_target[13] = float(np.clip(safe_target[13], 0.0, 1.0))
+
+                target_arm_out_of_range = (
+                    (safe_target[MODEL_ARM_INDICES] < self.state_min[MODEL_ARM_INDICES])
+                    | (safe_target[MODEL_ARM_INDICES] > self.state_max[MODEL_ARM_INDICES])
+                )
+                if np.any(target_arm_out_of_range):
+                    rejection_reasons.append(
+                        f"point {point_index + 1}: safety-limited arm target is "
+                        "outside the training range"
+                    )
+
+                safe_chunk[point_index] = safe_target
+                right_gripper_safe.append(float(safe_target[6]))
+                left_gripper_safe.append(float(safe_target[13]))
+                raw_previous = raw_previous + model_target
+                safe_previous = safe_target
+
+            # Avoid duplicate messages if more than one point triggers the same issue.
+            rejection_reasons = list(dict.fromkeys(rejection_reasons))
+            raw_arm_max = max(raw_arm_step_maxima, default=0.0)
+            clipped_arm_max = max(safe_arm_step_maxima, default=0.0)
+            with self.control_lock:
+                self.inference_count += 1
+                cycle = self.inference_count
+
