@@ -27,6 +27,9 @@ class RoboTwinDataset(BaseDataset):
             **kwargs
             ):
         super().__init__()
+        self.use_vggt_tokens = bool(
+            kwargs.pop('use_vggt_tokens', False)
+        )
         self.task_name = task_name
         self.pointcloud_color_aug_cfg = pointcloud_color_aug_cfg
         cprint(f'Loading RoboTwinDataset from {zarr_path}', 'green')
@@ -49,8 +52,11 @@ class RoboTwinDataset(BaseDataset):
 
         buffer_keys = [
             'point_cloud', # default use point_cloud
-            'state', 
-            'action',]
+            'state',
+            'action',
+        ]
+        if self.use_vggt_tokens:
+            buffer_keys.append('vggt_register_tokens')
 
         self.replay_buffer = ReplayBuffer.copy_from_path(
                 zarr_path, keys=buffer_keys)
@@ -126,6 +132,11 @@ class RoboTwinDataset(BaseDataset):
                 'agent_pos': agent_pos,
                 },
             'action': sample['action'].astype(np.float32)}
+
+        if self.use_vggt_tokens:
+            data['obs']['vggt_register_tokens'] = sample[
+                'vggt_register_tokens'
+            ].astype(np.float16)
 
         
         return data

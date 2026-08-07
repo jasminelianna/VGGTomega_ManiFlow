@@ -162,11 +162,24 @@ class TrainManiFlowRoboTwinTransformerWorkspace:
                 cfg.ema,
                 model=self.ema_model)
         # configure env runner
-        env_runner: BaseRunner
-        env_runner = hydra.utils.instantiate(
-            cfg.robotwin_task.env_runner,
-            output_dir=self.output_dir)
-        assert isinstance(env_runner, BaseRunner)
+        # Real-world offline datasets may not define a simulation runner.
+        # Rollouts are disabled in this workspace, so training and validation
+        # can proceed safely without one.
+        env_runner = None
+        if (
+            'env_runner' in cfg.robotwin_task
+            and cfg.robotwin_task.env_runner is not None
+        ):
+            env_runner = hydra.utils.instantiate(
+                cfg.robotwin_task.env_runner,
+                output_dir=self.output_dir,
+            )
+            assert isinstance(env_runner, BaseRunner)
+        else:
+            cprint(
+                "No env_runner configured; offline training/validation only.",
+                "yellow",
+            )
         
         cfg.logging.name = str(cfg.robotwin_task.name)
         cprint("-----------------------------", "yellow")

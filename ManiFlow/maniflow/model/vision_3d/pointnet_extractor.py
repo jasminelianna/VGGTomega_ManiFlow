@@ -221,6 +221,7 @@ class DP3Encoder(nn.Module):
         self.imagination_key = 'imagin_robot'
         self.state_key = 'agent_pos'
         self.point_cloud_key = 'point_cloud'
+        self.vggt_register_key = 'vggt_register_tokens'
         self.rgb_image_key = 'image'
         self.n_output_channels = out_channel
 
@@ -230,6 +231,13 @@ class DP3Encoder(nn.Module):
         self.use_imagined_robot = self.imagination_key in observation_space.keys()
         self.point_cloud_shape = observation_space[self.point_cloud_key]
         self.state_shape = observation_space[self.state_key]
+        self.use_vggt_registers = (
+            self.vggt_register_key in observation_space
+        )
+        self.vggt_register_shape = (
+            observation_space[self.vggt_register_key]
+            if self.use_vggt_registers else None
+        )
         if self.use_imagined_robot:
             self.imagination_shape = observation_space[self.imagination_key]
         else:
@@ -274,6 +282,22 @@ class DP3Encoder(nn.Module):
         self.state_mlp = nn.Sequential(*create_mlp(self.state_shape[0], output_dim, net_arch, state_mlp_activation_fn))
         self.pointwise = pointcloud_encoder_cfg.get('pointwise', False)
 
+        if self.use_vggt_registers:
+            vggt_input_dim = self.vggt_register_shape[-1]
+            self.vggt_adapter = nn.Sequential(
+                nn.LayerNorm(vggt_input_dim),
+                nn.Linear(vggt_input_dim, out_channel),
+                nn.GELU(),
+                nn.LayerNorm(out_channel),
+            )
+            cprint(
+                f"[DP3Encoder] VGGT registers: "
+                f"{self.vggt_register_shape} -> {out_channel}",
+                "cyan",
+            )
+        else:
+            self.vggt_adapter = None
+
         cprint(f"[DP3Encoder] output dim: {self.n_output_channels}", "red")
         cprint(f"[DP3Encoder] pointwise: {self.pointwise}", "red")
         cprint(f"[DP3Encoder] output points num: {self.num_points}", "red") if self.pointwise else cprint(f"[DP3Encoder] output points num: 1", "red")
@@ -292,11 +316,38 @@ class DP3Encoder(nn.Module):
         # points: B * 3 * (N + sum(Ni))
         pn_feat = self.extractor(points)    # B * out_channel or B * N * out_channel
         state = observations[self.state_key]
-        state_feat = self.state_mlp(state)  # B * 64 
+        state_feat = self.state_mlp(state)  # B * 64
+
         if len(pn_feat.shape) == 3:
-            # each point has a feature
-            state_feat = state_feat.unsqueeze(1).expand(-1, pn_feat.shape[1], -1)
-        final_feat = torch.cat([pn_feat, state_feat], dim=-1)
+            point_state_feat = state_feat.unsqueeze(1).expand(
+                -1, pn_feat.shape[1], -1
+            )
+        else:
+            point_state_feat = state_feat
+
+        final_feat = torch.cat(
+            [pn_feat, point_state_feat], dim=-1
+        )
+
+        if self.use_vggt_registers:
+            if len(pn_feat.shape) != 3:
+                raise RuntimeError(
+                    "VGGT fusion requires pointwise=True"
+                )
+            vggt_registers = observations[
+                self.vggt_register_key
+            ].to(device=pn_feat.device, dtype=pn_feat.dtype)
+            vggt_feat = self.vggt_adapter(vggt_registers)
+            vggt_state_feat = state_feat.unsqueeze(1).expand(
+                -1, vggt_feat.shape[1], -1
+            )
+            vggt_feat = torch.cat(
+                [vggt_feat, vggt_state_feat], dim=-1
+            )
+            final_feat = torch.cat(
+                [final_feat, vggt_feat], dim=1
+            )
+
         return final_feat
 
 
