@@ -1,0 +1,19 @@
+{
+  "status": "passed",
+  "chunk_size": 60,
+  "action_dimension": 14,
+  "decay": 0.01,
+  "single_prediction_action": 1.0,
+  "overlap_prediction_count": 2,
+  "overlap_weights": [
+    0.497500020833125,
+    0.5024999791668749
+  ],
+  "overlap_aggregated_action": 2.004999876022339,
+  "expired_chunk_removed_from_output": true,
+  "bad_shape_rejected": true,
+  "nonfinite_chunk_rejected": true,
+  "missing_prediction_rejected": true,
+  "robot_commands_enabled": false,
+  "gpu_used": false
+}

@@ -1,0 +1,187 @@
+{
+  "version": 1,
+  "task": "bimanual cable disentanglement",
+  "policy_family": "ACT",
+  "dataset_format_target": "one HDF5 file per episode",
+  "base_zarr": "/home/cartin/workspaces/ManiFlow_Policy/zarr/vanilla_action_4096_ycrop_rgb_newfolder.zarr",
+  "episode_manifest": "/home/cartin/workspaces/ACT_Cable/contracts/episode_manifest.json",
+  "episode_manifest_sha256": "9f28432c46ba77d595ca9bfaf2d2e756dccfdca75344e9bf4e66521dba3fa4c0",
+  "canonical_bag_root": "/media/cartin/T7 Shield/maniflow_dataset",
+  "rgb_topic": "/zed/zed_node/rgb/color/rect/image",
+  "camera_names": [
+    "zed"
+  ],
+  "number_of_episodes": 100,
+  "number_of_samples": 16724,
+  "observation": {
+    "image": {
+      "source": "stationary ZED rectified RGB",
+      "camera_name": "zed"
+    },
+    "qpos": {
+      "dimension": 14,
+      "semantics": "current measured absolute robot state",
+      "dimension_labels": [
+        "robot1_joint_0",
+        "robot1_joint_1",
+        "robot1_joint_2",
+        "robot1_joint_3",
+        "robot1_joint_4",
+        "robot1_joint_5",
+        "gripper1",
+        "robot2_joint_0",
+        "robot2_joint_1",
+        "robot2_joint_2",
+        "robot2_joint_3",
+        "robot2_joint_4",
+        "robot2_joint_5",
+        "gripper2"
+      ]
+    }
+  },
+  "action": {
+    "dimension": 14,
+    "semantics": "next absolute measured robot state",
+    "is_delta": false,
+    "dimension_labels": [
+      "robot1_joint_0",
+      "robot1_joint_1",
+      "robot1_joint_2",
+      "robot1_joint_3",
+      "robot1_joint_4",
+      "robot1_joint_5",
+      "gripper1",
+      "robot2_joint_0",
+      "robot2_joint_1",
+      "robot2_joint_2",
+      "robot2_joint_3",
+      "robot2_joint_4",
+      "robot2_joint_5",
+      "gripper2"
+    ]
+  },
+  "zarr_keys": {
+    "state": "data/state",
+    "action": "data/action",
+    "timestamp_ns": "meta/timestamp_ns",
+    "episode_ends": "meta/episode_ends"
+  },
+  "zarr_shapes": {
+    "state": [
+      16724,
+      14
+    ],
+    "action": [
+      16724,
+      14
+    ],
+    "timestamp_ns": [
+      16724
+    ],
+    "episode_ends": [
+      100
+    ]
+  },
+  "audit": {
+    "all_state_values_finite": true,
+    "all_action_values_finite": true,
+    "timestamps_strictly_increasing_per_episode": true,
+    "action_vs_next_state_mae": 0.0,
+    "action_vs_next_state_max_abs_error": 0.0,
+    "action_vs_delta_state_mae": 1.6739422082901,
+    "action_vs_current_state_mae": 0.0022016281727701426,
+    "minimum_episode_samples": 67,
+    "maximum_episode_samples": 367,
+    "mean_episode_samples": 167.24,
+    "median_sample_interval_seconds": 0.034031345,
+    "mean_sample_interval_seconds": 0.042001366290483635,
+    "maximum_sample_interval_seconds": 0.736003006,
+    "median_sample_frequency_hz": 29.38467462864016
+  },
+  "per_dimension_ranges": {
+    "robot1_joint_0": {
+      "state_min": -1.1450530290603638,
+      "state_max": -0.8628159761428833,
+      "action_min": -1.1450684070587158,
+      "action_max": -0.8628159761428833
+    },
+    "robot1_joint_1": {
+      "state_min": -2.0190792083740234,
+      "state_max": -1.8180166482925415,
+      "action_min": -2.0190792083740234,
+      "action_max": -1.8180166482925415
+    },
+    "robot1_joint_2": {
+      "state_min": 2.2647922039031982,
+      "state_max": 2.69052791595459,
+      "action_min": 2.2647922039031982,
+      "action_max": 2.69052791595459
+    },
+    "robot1_joint_3": {
+      "state_min": -3.6608266830444336,
+      "state_max": -3.1504874229431152,
+      "action_min": -3.6608266830444336,
+      "action_max": -3.1504874229431152
+    },
+    "robot1_joint_4": {
+      "state_min": -2.3616044521331787,
+      "state_max": -1.1922309398651123,
+      "action_min": -2.3616044521331787,
+      "action_max": -1.1922309398651123
+    },
+    "robot1_joint_5": {
+      "state_min": 0.025767646729946136,
+      "state_max": 0.6154584288597107,
+      "action_min": 0.025767646729946136,
+      "action_max": 0.6154584288597107
+    },
+    "gripper1": {
+      "state_min": 0.0071614584885537624,
+      "state_max": 1.0,
+      "action_min": 0.0071614584885537624,
+      "action_max": 1.0
+    },
+    "robot2_joint_0": {
+      "state_min": -2.291123628616333,
+      "state_max": -1.7902721166610718,
+      "action_min": -2.291123628616333,
+      "action_max": -1.7902721166610718
+    },
+    "robot2_joint_1": {
+      "state_min": -2.0313467979431152,
+      "state_max": -1.2788029909133911,
+      "action_min": -2.0313467979431152,
+      "action_max": -1.2788029909133911
+    },
+    "robot2_joint_2": {
+      "state_min": -2.653860330581665,
+      "state_max": -1.9071879386901855,
+      "action_min": -2.653860330581665,
+      "action_max": -1.9071879386901855
+    },
+    "robot2_joint_3": {
+      "state_min": 0.2538403272628784,
+      "state_max": 0.8714419007301331,
+      "action_min": 0.2538403272628784,
+      "action_max": 0.8714419007301331
+    },
+    "robot2_joint_4": {
+      "state_min": -4.705732345581055,
+      "state_max": -3.954719066619873,
+      "action_min": -4.705732345581055,
+      "action_max": -3.954719066619873
+    },
+    "robot2_joint_5": {
+      "state_min": -0.3904055655002594,
+      "state_max": 0.007241291459649801,
+      "action_min": -0.3904055655002594,
+      "action_max": 0.007241291459649801
+    },
+    "gripper2": {
+      "state_min": 0.0,
+      "state_max": 1.0,
+      "action_min": 0.0,
+      "action_max": 1.0
+    }
+  }
+}

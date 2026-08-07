@@ -1,0 +1,15 @@
+{
+  "status": "passed",
+  "calculation_dtype": "float64",
+  "nominal_target_unchanged": true,
+  "large_target_step_limited": true,
+  "task_envelope_enforced": true,
+  "maximum_step_excess": 4.336808689942018e-18,
+  "nan_rejected": true,
+  "hard_bound_rejected": true,
+  "bad_shape_rejected": true,
+  "maximum_arm_step_radians": 0.005,
+  "maximum_gripper_step": 0.1,
+  "commands_enabled": false,
+  "gpu_used": false
+}

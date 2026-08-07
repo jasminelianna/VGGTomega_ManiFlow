@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "experiment_name": "ACT-RGB1-Absolute",
+  "policy_class": "ACT",
+  "checkpoint_format": "policy_state_dict",
+  "state_dimension": 14,
+  "action_dimension": 14,
+  "image_size_hw": [
+    288,
+    512
+  ],
+  "camera_names": [
+    "zed"
+  ],
+  "commands_enabled_by_default": false,
+  "policy_config": {
+    "lr": 1e-05,
+    "lr_backbone": 1e-05,
+    "backbone": "resnet18",
+    "num_queries": 60,
+    "camera_names": [
+      "zed"
+    ],
+    "kl_weight": 10,
+    "hidden_dim": 512,
+    "dim_feedforward": 3200,
+    "enc_layers": 4,
+    "dec_layers": 7,
+    "nheads": 8
+  }
+}

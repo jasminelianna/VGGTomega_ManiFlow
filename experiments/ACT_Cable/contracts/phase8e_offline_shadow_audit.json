@@ -1,0 +1,16 @@
+{
+  "status": "passed",
+  "episode": 0,
+  "sample_count": 155,
+  "chunk_size": 60,
+  "maximum_temporal_aggregation_error": 0.0,
+  "maximum_overlapping_predictions": 60,
+  "timesteps_with_step_clipping": 101,
+  "envelope_clipped_dimensions_total": 0,
+  "maximum_requested_step": 0.3513050377368927,
+  "maximum_applied_step": 0.1,
+  "commands_enabled": false,
+  "checkpoint_loaded": false,
+  "gpu_used": false,
+  "log_path": "/home/cartin/workspaces/ACT_Cable/pilot/phase8e_episode0_shadow.npz"
+}

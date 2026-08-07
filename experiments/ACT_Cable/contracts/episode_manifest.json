@@ -1,0 +1,1213 @@
+{
+  "version": 1,
+  "purpose": "ACT cable HDF5 conversion",
+  "base_zarr": "/home/cartin/workspaces/ManiFlow_Policy/zarr/vanilla_action_4096_ycrop_rgb_newfolder.zarr",
+  "alignment_report": "/media/cartin/T7 Shield/vggt_omega_outputs_newfolder/aligned_scene_tokens_clean_abs.zarr.alignment_report.json",
+  "canonical_bag_root": "/media/cartin/T7 Shield/maniflow_dataset",
+  "rgb_topic": "/zed/zed_node/rgb/color/rect/image",
+  "episode_ends_key": "meta/episode_ends",
+  "number_of_episodes": 100,
+  "number_of_samples": 16724,
+  "episodes": [
+    {
+      "episode_index": 0,
+      "bag_name": "session_20260609_022859_filtered",
+      "bag_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_022859_filtered",
+      "metadata_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_022859_filtered/metadata.yaml",
+      "db3_files": [
+        "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_022859_filtered/session_20260609_022859_filtered_0.db3"
+      ],
+      "zarr_start": 0,
+      "zarr_end_exclusive": 155,
+      "sample_count": 155
+    },
+    {
+      "episode_index": 1,
+      "bag_name": "session_20260609_023132_filtered",
+      "bag_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_023132_filtered",
+      "metadata_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_023132_filtered/metadata.yaml",
+      "db3_files": [
+        "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_023132_filtered/session_20260609_023132_filtered_0.db3"
+      ],
+      "zarr_start": 155,
+      "zarr_end_exclusive": 319,
+      "sample_count": 164
+    },
+    {
+      "episode_index": 2,
+      "bag_name": "session_20260609_024339_filtered",
+      "bag_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_024339_filtered",
+      "metadata_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_024339_filtered/metadata.yaml",
+      "db3_files": [
+        "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_024339_filtered/session_20260609_024339_filtered_0.db3"
+      ],
+      "zarr_start": 319,
+      "zarr_end_exclusive": 474,
+      "sample_count": 155
+    },
+    {
+      "episode_index": 3,
+      "bag_name": "session_20260609_024513_filtered",
+      "bag_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_024513_filtered",
+      "metadata_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_024513_filtered/metadata.yaml",
+      "db3_files": [
+        "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_024513_filtered/session_20260609_024513_filtered_0.db3"
+      ],
+      "zarr_start": 474,
+      "zarr_end_exclusive": 609,
+      "sample_count": 135
+    },
+    {
+      "episode_index": 4,
+      "bag_name": "session_20260609_024551_filtered",
+      "bag_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_024551_filtered",
+      "metadata_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_024551_filtered/metadata.yaml",
+      "db3_files": [
+        "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_024551_filtered/session_20260609_024551_filtered_0.db3"
+      ],
+      "zarr_start": 609,
+      "zarr_end_exclusive": 965,
+      "sample_count": 356
+    },
+    {
+      "episode_index": 5,
+      "bag_name": "session_20260609_024640_filtered",
+      "bag_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_024640_filtered",
+      "metadata_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_024640_filtered/metadata.yaml",
+      "db3_files": [
+        "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_024640_filtered/session_20260609_024640_filtered_0.db3"
+      ],
+      "zarr_start": 965,
+      "zarr_end_exclusive": 1115,
+      "sample_count": 150
+    },
+    {
+      "episode_index": 6,
+      "bag_name": "session_20260609_024714_filtered",
+      "bag_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_024714_filtered",
+      "metadata_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_024714_filtered/metadata.yaml",
+      "db3_files": [
+        "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_024714_filtered/session_20260609_024714_filtered_0.db3"
+      ],
+      "zarr_start": 1115,
+      "zarr_end_exclusive": 1302,
+      "sample_count": 187
+    },
+    {
+      "episode_index": 7,
+      "bag_name": "session_20260609_024755_filtered",
+      "bag_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_024755_filtered",
+      "metadata_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_024755_filtered/metadata.yaml",
+      "db3_files": [
+        "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_024755_filtered/session_20260609_024755_filtered_0.db3"
+      ],
+      "zarr_start": 1302,
+      "zarr_end_exclusive": 1461,
+      "sample_count": 159
+    },
+    {
+      "episode_index": 8,
+      "bag_name": "session_20260609_024832_filtered",
+      "bag_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_024832_filtered",
+      "metadata_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_024832_filtered/metadata.yaml",
+      "db3_files": [
+        "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_024832_filtered/session_20260609_024832_filtered_0.db3"
+      ],
+      "zarr_start": 1461,
+      "zarr_end_exclusive": 1621,
+      "sample_count": 160
+    },
+    {
+      "episode_index": 9,
+      "bag_name": "session_20260609_025031_filtered",
+      "bag_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_025031_filtered",
+      "metadata_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_025031_filtered/metadata.yaml",
+      "db3_files": [
+        "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_025031_filtered/session_20260609_025031_filtered_0.db3"
+      ],
+      "zarr_start": 1621,
+      "zarr_end_exclusive": 1774,
+      "sample_count": 153
+    },
+    {
+      "episode_index": 10,
+      "bag_name": "session_20260609_025116_filtered",
+      "bag_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_025116_filtered",
+      "metadata_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_025116_filtered/metadata.yaml",
+      "db3_files": [
+        "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_025116_filtered/session_20260609_025116_filtered_0.db3"
+      ],
+      "zarr_start": 1774,
+      "zarr_end_exclusive": 1902,
+      "sample_count": 128
+    },
+    {
+      "episode_index": 11,
+      "bag_name": "session_20260609_025151_filtered",
+      "bag_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_025151_filtered",
+      "metadata_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_025151_filtered/metadata.yaml",
+      "db3_files": [
+        "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_025151_filtered/session_20260609_025151_filtered_0.db3"
+      ],
+      "zarr_start": 1902,
+      "zarr_end_exclusive": 2051,
+      "sample_count": 149
+    },
+    {
+      "episode_index": 12,
+      "bag_name": "session_20260609_025224_filtered",
+      "bag_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_025224_filtered",
+      "metadata_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_025224_filtered/metadata.yaml",
+      "db3_files": [
+        "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_025224_filtered/session_20260609_025224_filtered_0.db3"
+      ],
+      "zarr_start": 2051,
+      "zarr_end_exclusive": 2195,
+      "sample_count": 144
+    },
+    {
+      "episode_index": 13,
+      "bag_name": "session_20260609_025259_filtered",
+      "bag_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_025259_filtered",
+      "metadata_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_025259_filtered/metadata.yaml",
+      "db3_files": [
+        "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_025259_filtered/session_20260609_025259_filtered_0.db3"
+      ],
+      "zarr_start": 2195,
+      "zarr_end_exclusive": 2354,
+      "sample_count": 159
+    },
+    {
+      "episode_index": 14,
+      "bag_name": "session_20260609_025336_filtered",
+      "bag_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_025336_filtered",
+      "metadata_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_025336_filtered/metadata.yaml",
+      "db3_files": [
+        "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_025336_filtered/session_20260609_025336_filtered_0.db3"
+      ],
+      "zarr_start": 2354,
+      "zarr_end_exclusive": 2503,
+      "sample_count": 149
+    },
+    {
+      "episode_index": 15,
+      "bag_name": "session_20260609_025408_filtered",
+      "bag_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_025408_filtered",
+      "metadata_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_025408_filtered/metadata.yaml",
+      "db3_files": [
+        "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_025408_filtered/session_20260609_025408_filtered_0.db3"
+      ],
+      "zarr_start": 2503,
+      "zarr_end_exclusive": 2657,
+      "sample_count": 154
+    },
+    {
+      "episode_index": 16,
+      "bag_name": "session_20260609_025446_filtered",
+      "bag_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_025446_filtered",
+      "metadata_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_025446_filtered/metadata.yaml",
+      "db3_files": [
+        "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_025446_filtered/session_20260609_025446_filtered_0.db3"
+      ],
+      "zarr_start": 2657,
+      "zarr_end_exclusive": 2832,
+      "sample_count": 175
+    },
+    {
+      "episode_index": 17,
+      "bag_name": "session_20260609_025708_filtered",
+      "bag_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_025708_filtered",
+      "metadata_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_025708_filtered/metadata.yaml",
+      "db3_files": [
+        "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_025708_filtered/session_20260609_025708_filtered_0.db3"
+      ],
+      "zarr_start": 2832,
+      "zarr_end_exclusive": 3021,
+      "sample_count": 189
+    },
+    {
+      "episode_index": 18,
+      "bag_name": "session_20260609_025751_filtered",
+      "bag_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_025751_filtered",
+      "metadata_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_025751_filtered/metadata.yaml",
+      "db3_files": [
+        "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_025751_filtered/session_20260609_025751_filtered_0.db3"
+      ],
+      "zarr_start": 3021,
+      "zarr_end_exclusive": 3172,
+      "sample_count": 151
+    },
+    {
+      "episode_index": 19,
+      "bag_name": "session_20260609_025824_filtered",
+      "bag_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_025824_filtered",
+      "metadata_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_025824_filtered/metadata.yaml",
+      "db3_files": [
+        "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_025824_filtered/session_20260609_025824_filtered_0.db3"
+      ],
+      "zarr_start": 3172,
+      "zarr_end_exclusive": 3311,
+      "sample_count": 139
+    },
+    {
+      "episode_index": 20,
+      "bag_name": "session_20260609_030139_filtered",
+      "bag_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_030139_filtered",
+      "metadata_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_030139_filtered/metadata.yaml",
+      "db3_files": [
+        "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_030139_filtered/session_20260609_030139_filtered_0.db3"
+      ],
+      "zarr_start": 3311,
+      "zarr_end_exclusive": 3482,
+      "sample_count": 171
+    },
+    {
+      "episode_index": 21,
+      "bag_name": "session_20260609_030354_filtered",
+      "bag_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_030354_filtered",
+      "metadata_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_030354_filtered/metadata.yaml",
+      "db3_files": [
+        "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_030354_filtered/session_20260609_030354_filtered_0.db3"
+      ],
+      "zarr_start": 3482,
+      "zarr_end_exclusive": 3640,
+      "sample_count": 158
+    },
+    {
+      "episode_index": 22,
+      "bag_name": "session_20260609_030430_filtered",
+      "bag_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_030430_filtered",
+      "metadata_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_030430_filtered/metadata.yaml",
+      "db3_files": [
+        "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_030430_filtered/session_20260609_030430_filtered_0.db3"
+      ],
+      "zarr_start": 3640,
+      "zarr_end_exclusive": 3801,
+      "sample_count": 161
+    },
+    {
+      "episode_index": 23,
+      "bag_name": "session_20260609_030501_filtered",
+      "bag_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_030501_filtered",
+      "metadata_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_030501_filtered/metadata.yaml",
+      "db3_files": [
+        "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_030501_filtered/session_20260609_030501_filtered_0.db3"
+      ],
+      "zarr_start": 3801,
+      "zarr_end_exclusive": 3927,
+      "sample_count": 126
+    },
+    {
+      "episode_index": 24,
+      "bag_name": "session_20260609_030539_filtered",
+      "bag_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_030539_filtered",
+      "metadata_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_030539_filtered/metadata.yaml",
+      "db3_files": [
+        "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_030539_filtered/session_20260609_030539_filtered_0.db3"
+      ],
+      "zarr_start": 3927,
+      "zarr_end_exclusive": 4083,
+      "sample_count": 156
+    },
+    {
+      "episode_index": 25,
+      "bag_name": "session_20260609_031029_filtered",
+      "bag_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_031029_filtered",
+      "metadata_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_031029_filtered/metadata.yaml",
+      "db3_files": [
+        "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_031029_filtered/session_20260609_031029_filtered_0.db3"
+      ],
+      "zarr_start": 4083,
+      "zarr_end_exclusive": 4241,
+      "sample_count": 158
+    },
+    {
+      "episode_index": 26,
+      "bag_name": "session_20260609_031319_filtered",
+      "bag_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_031319_filtered",
+      "metadata_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_031319_filtered/metadata.yaml",
+      "db3_files": [
+        "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_031319_filtered/session_20260609_031319_filtered_0.db3"
+      ],
+      "zarr_start": 4241,
+      "zarr_end_exclusive": 4426,
+      "sample_count": 185
+    },
+    {
+      "episode_index": 27,
+      "bag_name": "session_20260609_031402_filtered",
+      "bag_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_031402_filtered",
+      "metadata_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_031402_filtered/metadata.yaml",
+      "db3_files": [
+        "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_031402_filtered/session_20260609_031402_filtered_0.db3"
+      ],
+      "zarr_start": 4426,
+      "zarr_end_exclusive": 4671,
+      "sample_count": 245
+    },
+    {
+      "episode_index": 28,
+      "bag_name": "session_20260609_031454_filtered",
+      "bag_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_031454_filtered",
+      "metadata_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_031454_filtered/metadata.yaml",
+      "db3_files": [
+        "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_031454_filtered/session_20260609_031454_filtered_0.db3"
+      ],
+      "zarr_start": 4671,
+      "zarr_end_exclusive": 4878,
+      "sample_count": 207
+    },
+    {
+      "episode_index": 29,
+      "bag_name": "session_20260609_031540_filtered",
+      "bag_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_031540_filtered",
+      "metadata_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_031540_filtered/metadata.yaml",
+      "db3_files": [
+        "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_031540_filtered/session_20260609_031540_filtered_0.db3"
+      ],
+      "zarr_start": 4878,
+      "zarr_end_exclusive": 5103,
+      "sample_count": 225
+    },
+    {
+      "episode_index": 30,
+      "bag_name": "session_20260609_031619_filtered",
+      "bag_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_031619_filtered",
+      "metadata_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_031619_filtered/metadata.yaml",
+      "db3_files": [
+        "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_031619_filtered/session_20260609_031619_filtered_0.db3"
+      ],
+      "zarr_start": 5103,
+      "zarr_end_exclusive": 5367,
+      "sample_count": 264
+    },
+    {
+      "episode_index": 31,
+      "bag_name": "session_20260609_031708_filtered",
+      "bag_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_031708_filtered",
+      "metadata_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_031708_filtered/metadata.yaml",
+      "db3_files": [
+        "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_031708_filtered/session_20260609_031708_filtered_0.db3"
+      ],
+      "zarr_start": 5367,
+      "zarr_end_exclusive": 5566,
+      "sample_count": 199
+    },
+    {
+      "episode_index": 32,
+      "bag_name": "session_20260609_031949_filtered",
+      "bag_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_031949_filtered",
+      "metadata_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_031949_filtered/metadata.yaml",
+      "db3_files": [
+        "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_031949_filtered/session_20260609_031949_filtered_0.db3"
+      ],
+      "zarr_start": 5566,
+      "zarr_end_exclusive": 5756,
+      "sample_count": 190
+    },
+    {
+      "episode_index": 33,
+      "bag_name": "session_20260609_032027_filtered",
+      "bag_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_032027_filtered",
+      "metadata_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_032027_filtered/metadata.yaml",
+      "db3_files": [
+        "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_032027_filtered/session_20260609_032027_filtered_0.db3"
+      ],
+      "zarr_start": 5756,
+      "zarr_end_exclusive": 5983,
+      "sample_count": 227
+    },
+    {
+      "episode_index": 34,
+      "bag_name": "session_20260609_032104_filtered",
+      "bag_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_032104_filtered",
+      "metadata_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_032104_filtered/metadata.yaml",
+      "db3_files": [
+        "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_032104_filtered/session_20260609_032104_filtered_0.db3"
+      ],
+      "zarr_start": 5983,
+      "zarr_end_exclusive": 6156,
+      "sample_count": 173
+    },
+    {
+      "episode_index": 35,
+      "bag_name": "session_20260609_032140_filtered",
+      "bag_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_032140_filtered",
+      "metadata_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_032140_filtered/metadata.yaml",
+      "db3_files": [
+        "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_032140_filtered/session_20260609_032140_filtered_0.db3"
+      ],
+      "zarr_start": 6156,
+      "zarr_end_exclusive": 6298,
+      "sample_count": 142
+    },
+    {
+      "episode_index": 36,
+      "bag_name": "session_20260609_032216_filtered",
+      "bag_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_032216_filtered",
+      "metadata_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_032216_filtered/metadata.yaml",
+      "db3_files": [
+        "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_032216_filtered/session_20260609_032216_filtered_0.db3"
+      ],
+      "zarr_start": 6298,
+      "zarr_end_exclusive": 6486,
+      "sample_count": 188
+    },
+    {
+      "episode_index": 37,
+      "bag_name": "session_20260609_032257_filtered",
+      "bag_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_032257_filtered",
+      "metadata_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_032257_filtered/metadata.yaml",
+      "db3_files": [
+        "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_032257_filtered/session_20260609_032257_filtered_0.db3"
+      ],
+      "zarr_start": 6486,
+      "zarr_end_exclusive": 6679,
+      "sample_count": 193
+    },
+    {
+      "episode_index": 38,
+      "bag_name": "session_20260609_032446_filtered",
+      "bag_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_032446_filtered",
+      "metadata_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_032446_filtered/metadata.yaml",
+      "db3_files": [
+        "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_032446_filtered/session_20260609_032446_filtered_0.db3"
+      ],
+      "zarr_start": 6679,
+      "zarr_end_exclusive": 6859,
+      "sample_count": 180
+    },
+    {
+      "episode_index": 39,
+      "bag_name": "session_20260609_032527_filtered",
+      "bag_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_032527_filtered",
+      "metadata_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_032527_filtered/metadata.yaml",
+      "db3_files": [
+        "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_032527_filtered/session_20260609_032527_filtered_0.db3"
+      ],
+      "zarr_start": 6859,
+      "zarr_end_exclusive": 7226,
+      "sample_count": 367
+    },
+    {
+      "episode_index": 40,
+      "bag_name": "session_20260609_032615_filtered",
+      "bag_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_032615_filtered",
+      "metadata_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_032615_filtered/metadata.yaml",
+      "db3_files": [
+        "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_032615_filtered/session_20260609_032615_filtered_0.db3"
+      ],
+      "zarr_start": 7226,
+      "zarr_end_exclusive": 7393,
+      "sample_count": 167
+    },
+    {
+      "episode_index": 41,
+      "bag_name": "session_20260609_032659_filtered",
+      "bag_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_032659_filtered",
+      "metadata_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_032659_filtered/metadata.yaml",
+      "db3_files": [
+        "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_032659_filtered/session_20260609_032659_filtered_0.db3"
+      ],
+      "zarr_start": 7393,
+      "zarr_end_exclusive": 7571,
+      "sample_count": 178
+    },
+    {
+      "episode_index": 42,
+      "bag_name": "session_20260609_032737_filtered",
+      "bag_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_032737_filtered",
+      "metadata_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_032737_filtered/metadata.yaml",
+      "db3_files": [
+        "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_032737_filtered/session_20260609_032737_filtered_0.db3"
+      ],
+      "zarr_start": 7571,
+      "zarr_end_exclusive": 7777,
+      "sample_count": 206
+    },
+    {
+      "episode_index": 43,
+      "bag_name": "session_20260609_033142_filtered",
+      "bag_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_033142_filtered",
+      "metadata_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_033142_filtered/metadata.yaml",
+      "db3_files": [
+        "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_033142_filtered/session_20260609_033142_filtered_0.db3"
+      ],
+      "zarr_start": 7777,
+      "zarr_end_exclusive": 7981,
+      "sample_count": 204
+    },
+    {
+      "episode_index": 44,
+      "bag_name": "session_20260609_033237_filtered",
+      "bag_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_033237_filtered",
+      "metadata_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_033237_filtered/metadata.yaml",
+      "db3_files": [
+        "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_033237_filtered/session_20260609_033237_filtered_0.db3"
+      ],
+      "zarr_start": 7981,
+      "zarr_end_exclusive": 8169,
+      "sample_count": 188
+    },
+    {
+      "episode_index": 45,
+      "bag_name": "session_20260609_033316_filtered",
+      "bag_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_033316_filtered",
+      "metadata_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_033316_filtered/metadata.yaml",
+      "db3_files": [
+        "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_033316_filtered/session_20260609_033316_filtered_0.db3"
+      ],
+      "zarr_start": 8169,
+      "zarr_end_exclusive": 8372,
+      "sample_count": 203
+    },
+    {
+      "episode_index": 46,
+      "bag_name": "session_20260609_033355_filtered",
+      "bag_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_033355_filtered",
+      "metadata_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_033355_filtered/metadata.yaml",
+      "db3_files": [
+        "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_033355_filtered/session_20260609_033355_filtered_0.db3"
+      ],
+      "zarr_start": 8372,
+      "zarr_end_exclusive": 8584,
+      "sample_count": 212
+    },
+    {
+      "episode_index": 47,
+      "bag_name": "session_20260609_033649_filtered",
+      "bag_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_033649_filtered",
+      "metadata_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_033649_filtered/metadata.yaml",
+      "db3_files": [
+        "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_033649_filtered/session_20260609_033649_filtered_0.db3"
+      ],
+      "zarr_start": 8584,
+      "zarr_end_exclusive": 8764,
+      "sample_count": 180
+    },
+    {
+      "episode_index": 48,
+      "bag_name": "session_20260609_033726_filtered",
+      "bag_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_033726_filtered",
+      "metadata_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_033726_filtered/metadata.yaml",
+      "db3_files": [
+        "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_033726_filtered/session_20260609_033726_filtered_0.db3"
+      ],
+      "zarr_start": 8764,
+      "zarr_end_exclusive": 8986,
+      "sample_count": 222
+    },
+    {
+      "episode_index": 49,
+      "bag_name": "session_20260609_033808_filtered",
+      "bag_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_033808_filtered",
+      "metadata_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_033808_filtered/metadata.yaml",
+      "db3_files": [
+        "/media/cartin/T7 Shield/maniflow_dataset/session_20260609_033808_filtered/session_20260609_033808_filtered_0.db3"
+      ],
+      "zarr_start": 8986,
+      "zarr_end_exclusive": 9184,
+      "sample_count": 198
+    },
+    {
+      "episode_index": 50,
+      "bag_name": "session_20260622_061133_filtered",
+      "bag_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_061133_filtered",
+      "metadata_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_061133_filtered/metadata.yaml",
+      "db3_files": [
+        "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_061133_filtered/session_20260622_061133_filtered_0.db3"
+      ],
+      "zarr_start": 9184,
+      "zarr_end_exclusive": 9397,
+      "sample_count": 213
+    },
+    {
+      "episode_index": 51,
+      "bag_name": "session_20260622_062659_filtered",
+      "bag_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_062659_filtered",
+      "metadata_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_062659_filtered/metadata.yaml",
+      "db3_files": [
+        "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_062659_filtered/session_20260622_062659_filtered_0.db3"
+      ],
+      "zarr_start": 9397,
+      "zarr_end_exclusive": 9548,
+      "sample_count": 151
+    },
+    {
+      "episode_index": 52,
+      "bag_name": "session_20260622_062736_filtered",
+      "bag_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_062736_filtered",
+      "metadata_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_062736_filtered/metadata.yaml",
+      "db3_files": [
+        "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_062736_filtered/session_20260622_062736_filtered_0.db3"
+      ],
+      "zarr_start": 9548,
+      "zarr_end_exclusive": 9685,
+      "sample_count": 137
+    },
+    {
+      "episode_index": 53,
+      "bag_name": "session_20260622_062808_filtered",
+      "bag_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_062808_filtered",
+      "metadata_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_062808_filtered/metadata.yaml",
+      "db3_files": [
+        "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_062808_filtered/session_20260622_062808_filtered_0.db3"
+      ],
+      "zarr_start": 9685,
+      "zarr_end_exclusive": 9813,
+      "sample_count": 128
+    },
+    {
+      "episode_index": 54,
+      "bag_name": "session_20260622_062840_filtered",
+      "bag_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_062840_filtered",
+      "metadata_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_062840_filtered/metadata.yaml",
+      "db3_files": [
+        "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_062840_filtered/session_20260622_062840_filtered_0.db3"
+      ],
+      "zarr_start": 9813,
+      "zarr_end_exclusive": 9953,
+      "sample_count": 140
+    },
+    {
+      "episode_index": 55,
+      "bag_name": "session_20260622_062914_filtered",
+      "bag_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_062914_filtered",
+      "metadata_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_062914_filtered/metadata.yaml",
+      "db3_files": [
+        "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_062914_filtered/session_20260622_062914_filtered_0.db3"
+      ],
+      "zarr_start": 9953,
+      "zarr_end_exclusive": 10105,
+      "sample_count": 152
+    },
+    {
+      "episode_index": 56,
+      "bag_name": "session_20260622_062949_filtered",
+      "bag_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_062949_filtered",
+      "metadata_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_062949_filtered/metadata.yaml",
+      "db3_files": [
+        "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_062949_filtered/session_20260622_062949_filtered_0.db3"
+      ],
+      "zarr_start": 10105,
+      "zarr_end_exclusive": 10223,
+      "sample_count": 118
+    },
+    {
+      "episode_index": 57,
+      "bag_name": "session_20260622_063106_filtered",
+      "bag_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_063106_filtered",
+      "metadata_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_063106_filtered/metadata.yaml",
+      "db3_files": [
+        "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_063106_filtered/session_20260622_063106_filtered_0.db3"
+      ],
+      "zarr_start": 10223,
+      "zarr_end_exclusive": 10382,
+      "sample_count": 159
+    },
+    {
+      "episode_index": 58,
+      "bag_name": "session_20260622_063228_filtered",
+      "bag_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_063228_filtered",
+      "metadata_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_063228_filtered/metadata.yaml",
+      "db3_files": [
+        "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_063228_filtered/session_20260622_063228_filtered_0.db3"
+      ],
+      "zarr_start": 10382,
+      "zarr_end_exclusive": 10574,
+      "sample_count": 192
+    },
+    {
+      "episode_index": 59,
+      "bag_name": "session_20260622_063259_filtered",
+      "bag_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_063259_filtered",
+      "metadata_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_063259_filtered/metadata.yaml",
+      "db3_files": [
+        "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_063259_filtered/session_20260622_063259_filtered_0.db3"
+      ],
+      "zarr_start": 10574,
+      "zarr_end_exclusive": 10702,
+      "sample_count": 128
+    },
+    {
+      "episode_index": 60,
+      "bag_name": "session_20260622_063330_filtered",
+      "bag_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_063330_filtered",
+      "metadata_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_063330_filtered/metadata.yaml",
+      "db3_files": [
+        "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_063330_filtered/session_20260622_063330_filtered_0.db3"
+      ],
+      "zarr_start": 10702,
+      "zarr_end_exclusive": 10832,
+      "sample_count": 130
+    },
+    {
+      "episode_index": 61,
+      "bag_name": "session_20260622_065221_filtered",
+      "bag_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_065221_filtered",
+      "metadata_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_065221_filtered/metadata.yaml",
+      "db3_files": [
+        "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_065221_filtered/session_20260622_065221_filtered_0.db3"
+      ],
+      "zarr_start": 10832,
+      "zarr_end_exclusive": 11162,
+      "sample_count": 330
+    },
+    {
+      "episode_index": 62,
+      "bag_name": "session_20260622_065357_filtered",
+      "bag_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_065357_filtered",
+      "metadata_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_065357_filtered/metadata.yaml",
+      "db3_files": [
+        "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_065357_filtered/session_20260622_065357_filtered_0.db3"
+      ],
+      "zarr_start": 11162,
+      "zarr_end_exclusive": 11362,
+      "sample_count": 200
+    },
+    {
+      "episode_index": 63,
+      "bag_name": "session_20260622_065603_filtered",
+      "bag_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_065603_filtered",
+      "metadata_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_065603_filtered/metadata.yaml",
+      "db3_files": [
+        "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_065603_filtered/session_20260622_065603_filtered_0.db3"
+      ],
+      "zarr_start": 11362,
+      "zarr_end_exclusive": 11510,
+      "sample_count": 148
+    },
+    {
+      "episode_index": 64,
+      "bag_name": "session_20260622_065650_filtered",
+      "bag_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_065650_filtered",
+      "metadata_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_065650_filtered/metadata.yaml",
+      "db3_files": [
+        "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_065650_filtered/session_20260622_065650_filtered_0.db3"
+      ],
+      "zarr_start": 11510,
+      "zarr_end_exclusive": 11690,
+      "sample_count": 180
+    },
+    {
+      "episode_index": 65,
+      "bag_name": "session_20260622_065737_filtered",
+      "bag_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_065737_filtered",
+      "metadata_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_065737_filtered/metadata.yaml",
+      "db3_files": [
+        "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_065737_filtered/session_20260622_065737_filtered_0.db3"
+      ],
+      "zarr_start": 11690,
+      "zarr_end_exclusive": 11983,
+      "sample_count": 293
+    },
+    {
+      "episode_index": 66,
+      "bag_name": "session_20260622_070006_filtered",
+      "bag_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_070006_filtered",
+      "metadata_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_070006_filtered/metadata.yaml",
+      "db3_files": [
+        "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_070006_filtered/session_20260622_070006_filtered_0.db3"
+      ],
+      "zarr_start": 11983,
+      "zarr_end_exclusive": 12156,
+      "sample_count": 173
+    },
+    {
+      "episode_index": 67,
+      "bag_name": "session_20260622_070105_filtered",
+      "bag_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_070105_filtered",
+      "metadata_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_070105_filtered/metadata.yaml",
+      "db3_files": [
+        "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_070105_filtered/session_20260622_070105_filtered_0.db3"
+      ],
+      "zarr_start": 12156,
+      "zarr_end_exclusive": 12361,
+      "sample_count": 205
+    },
+    {
+      "episode_index": 68,
+      "bag_name": "session_20260622_070152_filtered",
+      "bag_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_070152_filtered",
+      "metadata_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_070152_filtered/metadata.yaml",
+      "db3_files": [
+        "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_070152_filtered/session_20260622_070152_filtered_0.db3"
+      ],
+      "zarr_start": 12361,
+      "zarr_end_exclusive": 12494,
+      "sample_count": 133
+    },
+    {
+      "episode_index": 69,
+      "bag_name": "session_20260622_070229_filtered",
+      "bag_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_070229_filtered",
+      "metadata_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_070229_filtered/metadata.yaml",
+      "db3_files": [
+        "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_070229_filtered/session_20260622_070229_filtered_0.db3"
+      ],
+      "zarr_start": 12494,
+      "zarr_end_exclusive": 12625,
+      "sample_count": 131
+    },
+    {
+      "episode_index": 70,
+      "bag_name": "session_20260622_070315_filtered",
+      "bag_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_070315_filtered",
+      "metadata_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_070315_filtered/metadata.yaml",
+      "db3_files": [
+        "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_070315_filtered/session_20260622_070315_filtered_0.db3"
+      ],
+      "zarr_start": 12625,
+      "zarr_end_exclusive": 12763,
+      "sample_count": 138
+    },
+    {
+      "episode_index": 71,
+      "bag_name": "session_20260622_070507_filtered",
+      "bag_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_070507_filtered",
+      "metadata_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_070507_filtered/metadata.yaml",
+      "db3_files": [
+        "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_070507_filtered/session_20260622_070507_filtered_0.db3"
+      ],
+      "zarr_start": 12763,
+      "zarr_end_exclusive": 12920,
+      "sample_count": 157
+    },
+    {
+      "episode_index": 72,
+      "bag_name": "session_20260622_070622_filtered",
+      "bag_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_070622_filtered",
+      "metadata_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_070622_filtered/metadata.yaml",
+      "db3_files": [
+        "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_070622_filtered/session_20260622_070622_filtered_0.db3"
+      ],
+      "zarr_start": 12920,
+      "zarr_end_exclusive": 13095,
+      "sample_count": 175
+    },
+    {
+      "episode_index": 73,
+      "bag_name": "session_20260622_072612_filtered",
+      "bag_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_072612_filtered",
+      "metadata_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_072612_filtered/metadata.yaml",
+      "db3_files": [
+        "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_072612_filtered/session_20260622_072612_filtered_0.db3"
+      ],
+      "zarr_start": 13095,
+      "zarr_end_exclusive": 13162,
+      "sample_count": 67
+    },
+    {
+      "episode_index": 74,
+      "bag_name": "session_20260622_072701_filtered",
+      "bag_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_072701_filtered",
+      "metadata_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_072701_filtered/metadata.yaml",
+      "db3_files": [
+        "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_072701_filtered/session_20260622_072701_filtered_0.db3"
+      ],
+      "zarr_start": 13162,
+      "zarr_end_exclusive": 13328,
+      "sample_count": 166
+    },
+    {
+      "episode_index": 75,
+      "bag_name": "session_20260622_072740_filtered",
+      "bag_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_072740_filtered",
+      "metadata_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_072740_filtered/metadata.yaml",
+      "db3_files": [
+        "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_072740_filtered/session_20260622_072740_filtered_0.db3"
+      ],
+      "zarr_start": 13328,
+      "zarr_end_exclusive": 13463,
+      "sample_count": 135
+    },
+    {
+      "episode_index": 76,
+      "bag_name": "session_20260622_072815_filtered",
+      "bag_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_072815_filtered",
+      "metadata_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_072815_filtered/metadata.yaml",
+      "db3_files": [
+        "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_072815_filtered/session_20260622_072815_filtered_0.db3"
+      ],
+      "zarr_start": 13463,
+      "zarr_end_exclusive": 13606,
+      "sample_count": 143
+    },
+    {
+      "episode_index": 77,
+      "bag_name": "session_20260622_072845_filtered",
+      "bag_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_072845_filtered",
+      "metadata_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_072845_filtered/metadata.yaml",
+      "db3_files": [
+        "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_072845_filtered/session_20260622_072845_filtered_0.db3"
+      ],
+      "zarr_start": 13606,
+      "zarr_end_exclusive": 13751,
+      "sample_count": 145
+    },
+    {
+      "episode_index": 78,
+      "bag_name": "session_20260622_072918_filtered",
+      "bag_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_072918_filtered",
+      "metadata_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_072918_filtered/metadata.yaml",
+      "db3_files": [
+        "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_072918_filtered/session_20260622_072918_filtered_0.db3"
+      ],
+      "zarr_start": 13751,
+      "zarr_end_exclusive": 13872,
+      "sample_count": 121
+    },
+    {
+      "episode_index": 79,
+      "bag_name": "session_20260622_072955_filtered",
+      "bag_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_072955_filtered",
+      "metadata_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_072955_filtered/metadata.yaml",
+      "db3_files": [
+        "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_072955_filtered/session_20260622_072955_filtered_0.db3"
+      ],
+      "zarr_start": 13872,
+      "zarr_end_exclusive": 14002,
+      "sample_count": 130
+    },
+    {
+      "episode_index": 80,
+      "bag_name": "session_20260622_073028_filtered",
+      "bag_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_073028_filtered",
+      "metadata_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_073028_filtered/metadata.yaml",
+      "db3_files": [
+        "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_073028_filtered/session_20260622_073028_filtered_0.db3"
+      ],
+      "zarr_start": 14002,
+      "zarr_end_exclusive": 14139,
+      "sample_count": 137
+    },
+    {
+      "episode_index": 81,
+      "bag_name": "session_20260622_073103_filtered",
+      "bag_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_073103_filtered",
+      "metadata_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_073103_filtered/metadata.yaml",
+      "db3_files": [
+        "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_073103_filtered/session_20260622_073103_filtered_0.db3"
+      ],
+      "zarr_start": 14139,
+      "zarr_end_exclusive": 14278,
+      "sample_count": 139
+    },
+    {
+      "episode_index": 82,
+      "bag_name": "session_20260622_073214_filtered",
+      "bag_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_073214_filtered",
+      "metadata_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_073214_filtered/metadata.yaml",
+      "db3_files": [
+        "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_073214_filtered/session_20260622_073214_filtered_0.db3"
+      ],
+      "zarr_start": 14278,
+      "zarr_end_exclusive": 14398,
+      "sample_count": 120
+    },
+    {
+      "episode_index": 83,
+      "bag_name": "session_20260622_073249_filtered",
+      "bag_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_073249_filtered",
+      "metadata_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_073249_filtered/metadata.yaml",
+      "db3_files": [
+        "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_073249_filtered/session_20260622_073249_filtered_0.db3"
+      ],
+      "zarr_start": 14398,
+      "zarr_end_exclusive": 14557,
+      "sample_count": 159
+    },
+    {
+      "episode_index": 84,
+      "bag_name": "session_20260622_073321_filtered",
+      "bag_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_073321_filtered",
+      "metadata_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_073321_filtered/metadata.yaml",
+      "db3_files": [
+        "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_073321_filtered/session_20260622_073321_filtered_0.db3"
+      ],
+      "zarr_start": 14557,
+      "zarr_end_exclusive": 14753,
+      "sample_count": 196
+    },
+    {
+      "episode_index": 85,
+      "bag_name": "session_20260622_073357_filtered",
+      "bag_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_073357_filtered",
+      "metadata_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_073357_filtered/metadata.yaml",
+      "db3_files": [
+        "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_073357_filtered/session_20260622_073357_filtered_0.db3"
+      ],
+      "zarr_start": 14753,
+      "zarr_end_exclusive": 14889,
+      "sample_count": 136
+    },
+    {
+      "episode_index": 86,
+      "bag_name": "session_20260622_073432_filtered",
+      "bag_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_073432_filtered",
+      "metadata_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_073432_filtered/metadata.yaml",
+      "db3_files": [
+        "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_073432_filtered/session_20260622_073432_filtered_0.db3"
+      ],
+      "zarr_start": 14889,
+      "zarr_end_exclusive": 15019,
+      "sample_count": 130
+    },
+    {
+      "episode_index": 87,
+      "bag_name": "session_20260622_073513_filtered",
+      "bag_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_073513_filtered",
+      "metadata_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_073513_filtered/metadata.yaml",
+      "db3_files": [
+        "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_073513_filtered/session_20260622_073513_filtered_0.db3"
+      ],
+      "zarr_start": 15019,
+      "zarr_end_exclusive": 15155,
+      "sample_count": 136
+    },
+    {
+      "episode_index": 88,
+      "bag_name": "session_20260622_073547_filtered",
+      "bag_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_073547_filtered",
+      "metadata_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_073547_filtered/metadata.yaml",
+      "db3_files": [
+        "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_073547_filtered/session_20260622_073547_filtered_0.db3"
+      ],
+      "zarr_start": 15155,
+      "zarr_end_exclusive": 15284,
+      "sample_count": 129
+    },
+    {
+      "episode_index": 89,
+      "bag_name": "session_20260622_073658_filtered",
+      "bag_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_073658_filtered",
+      "metadata_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_073658_filtered/metadata.yaml",
+      "db3_files": [
+        "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_073658_filtered/session_20260622_073658_filtered_0.db3"
+      ],
+      "zarr_start": 15284,
+      "zarr_end_exclusive": 15395,
+      "sample_count": 111
+    },
+    {
+      "episode_index": 90,
+      "bag_name": "session_20260622_073742_filtered",
+      "bag_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_073742_filtered",
+      "metadata_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_073742_filtered/metadata.yaml",
+      "db3_files": [
+        "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_073742_filtered/session_20260622_073742_filtered_0.db3"
+      ],
+      "zarr_start": 15395,
+      "zarr_end_exclusive": 15504,
+      "sample_count": 109
+    },
+    {
+      "episode_index": 91,
+      "bag_name": "session_20260622_073815_filtered",
+      "bag_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_073815_filtered",
+      "metadata_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_073815_filtered/metadata.yaml",
+      "db3_files": [
+        "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_073815_filtered/session_20260622_073815_filtered_0.db3"
+      ],
+      "zarr_start": 15504,
+      "zarr_end_exclusive": 15622,
+      "sample_count": 118
+    },
+    {
+      "episode_index": 92,
+      "bag_name": "session_20260622_073915_filtered",
+      "bag_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_073915_filtered",
+      "metadata_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_073915_filtered/metadata.yaml",
+      "db3_files": [
+        "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_073915_filtered/session_20260622_073915_filtered_0.db3"
+      ],
+      "zarr_start": 15622,
+      "zarr_end_exclusive": 15745,
+      "sample_count": 123
+    },
+    {
+      "episode_index": 93,
+      "bag_name": "session_20260622_073946_filtered",
+      "bag_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_073946_filtered",
+      "metadata_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_073946_filtered/metadata.yaml",
+      "db3_files": [
+        "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_073946_filtered/session_20260622_073946_filtered_0.db3"
+      ],
+      "zarr_start": 15745,
+      "zarr_end_exclusive": 15886,
+      "sample_count": 141
+    },
+    {
+      "episode_index": 94,
+      "bag_name": "session_20260622_074146_filtered",
+      "bag_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_074146_filtered",
+      "metadata_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_074146_filtered/metadata.yaml",
+      "db3_files": [
+        "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_074146_filtered/session_20260622_074146_filtered_0.db3"
+      ],
+      "zarr_start": 15886,
+      "zarr_end_exclusive": 16032,
+      "sample_count": 146
+    },
+    {
+      "episode_index": 95,
+      "bag_name": "session_20260622_074242_filtered",
+      "bag_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_074242_filtered",
+      "metadata_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_074242_filtered/metadata.yaml",
+      "db3_files": [
+        "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_074242_filtered/session_20260622_074242_filtered_0.db3"
+      ],
+      "zarr_start": 16032,
+      "zarr_end_exclusive": 16156,
+      "sample_count": 124
+    },
+    {
+      "episode_index": 96,
+      "bag_name": "session_20260622_074340_filtered",
+      "bag_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_074340_filtered",
+      "metadata_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_074340_filtered/metadata.yaml",
+      "db3_files": [
+        "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_074340_filtered/session_20260622_074340_filtered_0.db3"
+      ],
+      "zarr_start": 16156,
+      "zarr_end_exclusive": 16297,
+      "sample_count": 141
+    },
+    {
+      "episode_index": 97,
+      "bag_name": "session_20260622_074442_filtered",
+      "bag_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_074442_filtered",
+      "metadata_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_074442_filtered/metadata.yaml",
+      "db3_files": [
+        "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_074442_filtered/session_20260622_074442_filtered_0.db3"
+      ],
+      "zarr_start": 16297,
+      "zarr_end_exclusive": 16444,
+      "sample_count": 147
+    },
+    {
+      "episode_index": 98,
+      "bag_name": "session_20260622_074514_filtered",
+      "bag_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_074514_filtered",
+      "metadata_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_074514_filtered/metadata.yaml",
+      "db3_files": [
+        "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_074514_filtered/session_20260622_074514_filtered_0.db3"
+      ],
+      "zarr_start": 16444,
+      "zarr_end_exclusive": 16573,
+      "sample_count": 129
+    },
+    {
+      "episode_index": 99,
+      "bag_name": "session_20260622_074627_filtered",
+      "bag_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_074627_filtered",
+      "metadata_path": "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_074627_filtered/metadata.yaml",
+      "db3_files": [
+        "/media/cartin/T7 Shield/maniflow_dataset/session_20260622_074627_filtered/session_20260622_074627_filtered_0.db3"
+      ],
+      "zarr_start": 16573,
+      "zarr_end_exclusive": 16724,
+      "sample_count": 151
+    }
+  ]
+}

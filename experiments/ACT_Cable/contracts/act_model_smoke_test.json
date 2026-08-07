@@ -1,0 +1,49 @@
+{
+  "status": "passed",
+  "repository": "/home/cartin/workspaces/ACT_Cable/act",
+  "torch_version": "2.4.1+cu121",
+  "cuda_runtime": "12.1",
+  "gpu": "NVIDIA GeForce RTX 3090 Ti",
+  "camera_names": [
+    "zed"
+  ],
+  "input_shapes": {
+    "qpos": [
+      1,
+      14
+    ],
+    "image": [
+      1,
+      1,
+      3,
+      240,
+      320
+    ],
+    "actions": [
+      1,
+      32,
+      14
+    ],
+    "is_pad": [
+      1,
+      32
+    ]
+  },
+  "prediction_shape": [
+    1,
+    32,
+    14
+  ],
+  "chunk_size_for_smoke_test_only": 32,
+  "state_dimension": 14,
+  "trainable_parameters": 83888271,
+  "losses": {
+    "l1": 0.8758586049079895,
+    "kl": 9.236645698547363,
+    "loss": 93.24231719970703
+  },
+  "finite_gradient_tensors": 261,
+  "nonzero_gradient_tensors": 150,
+  "maximum_allocated_vram_gib": 1.4566569328308105,
+  "maximum_reserved_vram_gib": 1.580078125
+}

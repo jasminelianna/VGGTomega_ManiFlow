@@ -1,0 +1,30 @@
+{
+  "status": "passed",
+  "training_image_shape": [
+    2,
+    1,
+    3,
+    288,
+    512
+  ],
+  "qpos_shape": [
+    2,
+    14
+  ],
+  "action_shape": [
+    2,
+    60,
+    14
+  ],
+  "chunk_size": 60,
+  "validation_deterministic": true,
+  "normalized_padding_zero": true,
+  "source_resolution": [
+    540,
+    960
+  ],
+  "training_resolution": [
+    288,
+    512
+  ]
+}

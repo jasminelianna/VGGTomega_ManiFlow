@@ -1,0 +1,11 @@
+{
+  "status": "passed",
+  "checkpoint_loaded": false,
+  "prediction_blocked_without_checkpoint": true,
+  "commands_enabled": false,
+  "chunk_size": 60,
+  "camera_names": [
+    "zed"
+  ],
+  "gpu_model_constructed": false
+}
